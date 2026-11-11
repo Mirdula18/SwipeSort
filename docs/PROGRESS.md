@@ -45,7 +45,15 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
   - [x] Settings: "Reset reviewed photos" with confirmation (brought forward from M5 to make testing easy)
   - [x] 10 unit tests for queue/undo (`SwipeViewModelTest`) pass; lint 0 errors
   - [x] Owner tested on the phone ("good")
-- [ ] **M3 — Touch-and-hold album picker**
+- [ ] **M3 — Touch-and-hold album picker** (built and installed 2026-11-11; waiting for the owner's phone test)
+  - [x] Touch and hold 0.45 s opens the picker (haptic, card lifts); a drag cancels the hold, and no drag can start while the picker is open
+  - [x] Album sheet: search, "+ New album", Recent chips (last 3), all albums alphabetical with cover, folder path and count; current album shown but disabled
+  - [x] New album: name rules from the spec; an existing name is reused; new names remembered in Room (`created_album`); new albums go to `Pictures/<name>/`
+  - [x] Choosing an album: card flies up, MOVE queued in `pending`, snackbar "Moved to <Album> · Undo"; undo works
+  - [x] Blue album button in the bottom row; top-right badge now counts deletes + moves
+  - [x] Unit tests: 14 queue/undo/album tests + 5 album-name tests pass; lint 0 errors
+  - [x] Checked on the A55 by Claude: hold opens the picker with the phone's albums, Back closes it, nothing queued
+  - [ ] Owner tested on the phone
 - [ ] **M4 — Review & apply + Trash/restore**
 - [ ] **M5 — Filters, viewer, settings, polish**
 - [ ] **M6 — Shareable APK (internal only)**
@@ -62,7 +70,8 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
 - The first build after adding libraries is slow (10–15 min of downloads) and once stalled; `.\gradlew.bat --stop` then building again fixed it.
 - `android:allowBackup` is off and the wizard's backup-rule files were removed: stored photo IDs only make sense on the phone they came from.
 - Seeded test photos all show today's date: MediaStore ignores the DATE_TAKEN we set because the JPEGs have no EXIF date. Fix before the date filter in M5 (write EXIF with the platform `android.media.ExifInterface`; no new library needed).
-- Not in M2 on purpose: tap -> viewer (M5), touch-and-hold -> album picker (M3), Review button (M4; the top-right badge only shows the count for now).
+- Still to come: tap -> viewer (M5), Review button (M4; the top-right badge only shows the pending count for now).
+- The owner's phone has two different folders both named "Collage" (DCIM/Collage and Pictures/Collage); the picker shows the folder path under each name so they can be told apart. M4 must move by `targetRelativePath`, not by name.
 - v2 idea (not building now): duplicate / similar-photo detection.
 
 ## Log
@@ -72,4 +81,5 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
 - 2026-11-11 — M0 finished. Owner created the wizard project and connected the phone; empty project builds; first commit made. Waiting for "next" before M1.
 - 2026-11-11 — M1 built, installed on the A55 and committed. Welcome screen and system permission popup confirmed by screenshot. Waiting for the owner's test results.
 - 2026-11-11 — M2 built, installed and committed. Waiting for the owner's test results.
+- 2026-11-11 — M3 built, installed and committed. Waiting for the owner's test results.
 - Note: plain `java` in PowerShell finds an older Oracle Java 17 first. That is harmless — Gradle uses JAVA_HOME (Android Studio's Java 21).
