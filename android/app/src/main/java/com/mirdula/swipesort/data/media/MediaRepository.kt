@@ -1,0 +1,139 @@
+package com.mirdula.swipesort.data.media
+
+import android.content.ContentUris
+import android.content.Context
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.util.Log
+import com.mirdula.swipesort.data.db.PendingDao
+import com.mirdula.swipesort.data.db.ReviewedDao
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.withContext
+
+/** Reads the gallery through MediaStore. Read-only: nothing here deletes or moves anything. */
+class MediaRepository(
+    private val context: Context,
+    private val reviewedDao: ReviewedDao,
+    private val pendingDao: PendingDao,
+) {
+    private val resolver get() = context.contentResolver
+
+    private val filesUri: Uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+
+    /**
+     * All photos and videos the app is allowed to see, newest first,
+     * without the ones already kept (reviewed) or waiting in the pending queue.
+     * Loads metadata only.
+     */
+    suspend fun loadUnreviewed(): List<MediaItem> = withContext(Dispatchers.IO) {
+        val hidden = HashSet<Long>()
+        hidden.addAll(reviewedDao.allIds())
+        hidden.addAll(pendingDao.allIds())
+        val all = queryAll()
+        val result = if (hidden.isEmpty()) all else all.filter { it.id !in hidden }
+        Log.d(TAG, "Gallery loaded: ${all.size} items, ${result.size} not reviewed yet")
+        result
+    }
+
+    private fun queryAll(): List<MediaItem> {
+        val projection = arrayOf(
+            MediaStore.Files.FileColumns._ID,
+            MediaStore.Files.FileColumns.MEDIA_TYPE,
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.MIME_TYPE,
+            MediaStore.MediaColumns.DATE_TAKEN,
+            MediaStore.MediaColumns.DATE_ADDED,
+            MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.WIDTH,
+            MediaStore.MediaColumns.HEIGHT,
+            MediaStore.MediaColumns.DURATION,
+            MediaStore.MediaColumns.BUCKET_ID,
+            MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
+            MediaStore.MediaColumns.RELATIVE_PATH,
+        )
+        val selection = "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (?, ?)"
+        val args = arrayOf(
+            MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString(),
+            MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString(),
+        )
+        val sort = "${MediaStore.MediaColumns.DATE_ADDED} DESC"
+
+        val items = ArrayList<MediaItem>()
+        try {
+            resolver.query(filesUri, projection, selection, args, sort)?.use { c ->
+                val idCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
+                val typeCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)
+                val nameCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+                val mimeCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
+                val takenCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_TAKEN)
+                val addedCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
+                val sizeCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+                val widthCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.WIDTH)
+                val heightCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.HEIGHT)
+                val durationCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DURATION)
+                val bucketIdCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_ID)
+                val bucketNameCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+                val pathCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
+
+                items.ensureCapacity(c.count)
+                while (c.moveToNext()) {
+                    val id = c.getLong(idCol)
+                    val isVideo =
+                        c.getInt(typeCol) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+                    val baseUri = if (isVideo) {
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                    } else {
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    }
+                    val taken = if (c.isNull(takenCol)) 0L else c.getLong(takenCol)
+                    // DATE_ADDED is in seconds, DATE_TAKEN in milliseconds.
+                    val date = if (taken > 0L) taken else c.getLong(addedCol) * 1000L
+                    items += MediaItem(
+                        id = id,
+                        uri = ContentUris.withAppendedId(baseUri, id),
+                        isVideo = isVideo,
+                        name = c.getString(nameCol).orEmpty(),
+                        mime = c.getString(mimeCol).orEmpty(),
+                        dateTaken = date,
+                        size = c.getLong(sizeCol),
+                        width = c.getInt(widthCol),
+                        height = c.getInt(heightCol),
+                        durationMs = if (c.isNull(durationCol)) 0L else c.getLong(durationCol),
+                        bucketId = c.getLong(bucketIdCol),
+                        bucketName = c.getString(bucketNameCol).orEmpty(),
+                        relativePath = c.getString(pathCol).orEmpty(),
+                    )
+                }
+            }
+        } catch (e: SecurityException) {
+            // Permission was taken away while we were reading.
+            Log.w(TAG, "No permission to read the gallery", e)
+            return emptyList()
+        }
+        // Newest first by "date taken" (with the "date added" fallback already applied).
+        items.sortByDescending { it.dateTaken }
+        return items
+    }
+
+    /** Emits every time the gallery changes outside the app (new photo, deleted in another app...). */
+    fun changes(): Flow<Unit> = callbackFlow {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                trySend(Unit)
+            }
+        }
+        resolver.registerContentObserver(filesUri, true, observer)
+        awaitClose { resolver.unregisterContentObserver(observer) }
+    }.conflate()
+
+    companion object {
+        const val TAG = "SwipeSort"
+    }
+}

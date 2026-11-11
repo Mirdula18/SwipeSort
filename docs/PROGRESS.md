@@ -21,7 +21,18 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
   - [x] `.\gradlew.bat assembleDebug` passes on the empty project (Gradle 9.4.1, AGP 9.2.1, Java 21)
   - [x] `adb devices` shows the phone
   - [x] First git commit
-- [ ] **M1 — Skeleton, permission, gallery loading**
+- [ ] **M1 — Skeleton, permission, gallery loading** (built and installed 2026-11-11; waiting for the owner's phone test)
+  - [x] Jetpack Compose added through the version catalog (Compose BOM 2026.09.00 + Kotlin Compose compiler plugin 2.3.21, same version as the Kotlin Gradle plugin)
+  - [x] Dependencies: activity-compose, lifecycle, navigation-compose, Coil 3 (+ coil-video), Room (KSP), DataStore, coroutines
+  - [x] `MainActivity` registered as the launcher activity; `SwipeSortApp` + `AppContainer`
+  - [x] Theme (follows system light/dark, spec colours)
+  - [x] Room database (reviewed, pending, created_album) + `SettingsStore`
+  - [x] Permission screen: welcome / limited banner / denied with Open Settings; re-checked on resume
+  - [x] `MediaRepository` loads metadata, hides reviewed + pending IDs, watches for gallery changes
+  - [x] Temporary home screen: "N photos found" + newest photo
+  - [x] Debug-only "Seed 40 test photos" in Settings (`src/debug`, empty twin in `src/release`)
+  - [x] `assembleDebug`, `lintDebug` (0 errors), `testDebugUnitTest` pass; `installDebug` on the A55 OK
+  - [ ] Owner tested on the phone
 - [ ] **M2 — Swipe stack, keep/delete queue, undo**
 - [ ] **M3 — Touch-and-hold album picker**
 - [ ] **M4 — Review & apply + Trash/restore**
@@ -33,7 +44,13 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
 - Package name: `com.mirdula.swipesort`
 - Test phone: Samsung Galaxy A55 5G (SM-A556E), connected over USB
 - The wizard project was made with the **"No Activity"** template, not "Empty Activity": it has no screen, no MainActivity and no Jetpack Compose setup (only appcompat + material). It builds fine. **M1 must add** the Compose plugin and dependencies, `MainActivity` and the launcher entry in the manifest, and can drop appcompat/material if unused.
-- compileSdk is 36.1, targetSdk 36, minSdk 30 (as the wizard set them).
+- compileSdk is **37** (changed from 36.1 in M1: the current Compose/Navigation libraries refuse to build below 37). targetSdk 36, minSdk 30.
+- The A55 runs **Android 17**. Its permission popup offers "Allow limited access / Allow all / Don't allow".
+- Kotlin is pinned to 2.3.21 in the root `build.gradle.kts` (AGP 9.2.1 would default to 2.2.10). Keep `kotlin` in the version catalog equal for the Kotlin Gradle plugin and the Compose compiler plugin.
+- Lint only reports "newer version available" notes (AGP 9.5.1, Kotlin 2.4.21, Coil 3.6.3, test libs). Left alone on purpose: the current set builds and works.
+- The first build after adding libraries is slow (10–15 min of downloads) and once stalled; `.\gradlew.bat --stop` then building again fixed it.
+- `android:allowBackup` is off and the wizard's backup-rule files were removed: stored photo IDs only make sense on the phone they came from.
+- Not done yet (planned for M2): dropping reviewed/pending IDs whose photo no longer exists at launch.
 - v2 idea (not building now): duplicate / similar-photo detection.
 
 ## Log
@@ -41,4 +58,5 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
 - 2026-11-11 — M0 started. Files prepared; waiting for the owner to run the PowerShell check and create the wizard project.
 - 2026-11-11 — Environment checked by Claude. Environment variables and git settings fixed. Still waiting on the owner for: the wizard project in `android\` and plugging in the phone (`adb devices` was empty).
 - 2026-11-11 — M0 finished. Owner created the wizard project and connected the phone; empty project builds; first commit made. Waiting for "next" before M1.
+- 2026-11-11 — M1 built, installed on the A55 and committed. Welcome screen and system permission popup confirmed by screenshot. Waiting for the owner's test results.
 - Note: plain `java` in PowerShell finds an older Oracle Java 17 first. That is harmless — Gradle uses JAVA_HOME (Android Studio's Java 21).
