@@ -4,12 +4,18 @@ import android.content.Context
 import android.text.format.Formatter
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
 /** "12 Mar 2024" */
 fun formatDate(millis: Long): String =
     SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(millis))
+
+/** "March 2024" */
+fun formatMonth(month: YearMonth): String =
+    month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
 
 /** "3.2 MB" */
 fun formatSize(context: Context, bytes: Long): String =

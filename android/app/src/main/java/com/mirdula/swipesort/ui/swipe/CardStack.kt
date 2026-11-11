@@ -57,6 +57,7 @@ private const val HOLD_MILLIS = 450L
  *   way as with a finger: Keep = right, Delete = left, Move = up.
  * @param locked true while the album picker is open: the card is lifted and can't be dragged.
  * @param onLongPress touch-and-hold on the card.
+ * @param onTap a short tap on the card (opens the full-screen viewer).
  * @param onSwiped called after the top card has flown off the screen.
  */
 @Composable
@@ -66,6 +67,7 @@ fun CardStack(
     hapticsEnabled: Boolean,
     locked: Boolean,
     onLongPress: () -> Unit,
+    onTap: () -> Unit,
     onSwiped: (Action) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -86,6 +88,7 @@ fun CardStack(
     var heightPx by remember { mutableIntStateOf(0) }
     val currentOnSwiped by rememberUpdatedState(onSwiped)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val currentOnTap by rememberUpdatedState(onTap)
     val currentHaptics by rememberUpdatedState(hapticsEnabled)
     val currentLocked by rememberUpdatedState(locked)
 
@@ -165,6 +168,7 @@ fun CardStack(
                 .pointerInput(top.id) {
                     detectTapGestures(
                         onPress = { holdFired = false },
+                        onTap = { if (!committing && !currentLocked) currentOnTap() },
                         onLongPress = {
                             if (!committing && !currentLocked) {
                                 holdFired = true

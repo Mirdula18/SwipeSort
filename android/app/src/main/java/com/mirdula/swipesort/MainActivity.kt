@@ -38,8 +38,10 @@ import com.mirdula.swipesort.ui.settings.SettingsScreen
 import com.mirdula.swipesort.ui.swipe.SwipeScreen
 import com.mirdula.swipesort.ui.swipe.SwipeViewModel
 import com.mirdula.swipesort.ui.theme.SwipeSortTheme
+import com.mirdula.swipesort.ui.timeline.TimelineScreen
 import com.mirdula.swipesort.ui.trash.TrashScreen
 import com.mirdula.swipesort.ui.trash.TrashViewModel
+import com.mirdula.swipesort.ui.viewer.ViewerScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -61,6 +63,8 @@ private object Routes {
     const val SETTINGS = "settings"
     const val REVIEW = "review"
     const val TRASH = "trash"
+    const val TIMELINE = "timeline"
+    const val VIEWER = "viewer"
 }
 
 @Composable
@@ -73,6 +77,7 @@ private fun SwipeSortRoot(container: AppContainer) {
     var accessVersion by remember { mutableIntStateOf(0) }
     val asked by container.settingsStore.permissionAsked.collectAsStateWithLifecycle(initialValue = false)
     val hapticsEnabled by container.settingsStore.hapticsEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val includeVideos by container.settingsStore.includeVideos.collectAsStateWithLifecycle(initialValue = true)
 
     fun recheck() {
         access = MediaPermissions.check(context)
@@ -111,24 +116,28 @@ private fun SwipeSortRoot(container: AppContainer) {
         if (access == MediaAccess.FULL) container.mediaRepository.pruneMissing()
     }
 
+    val swipeFactory = remember {
+        viewModelFactory {
+            initializer {
+                SwipeViewModel(
+                    source = container.mediaRepository,
+                    reviewedDao = container.database.reviewedDao(),
+                    pendingDao = container.database.pendingDao(),
+                    createdAlbumDao = container.database.createdAlbumDao(),
+                    recentAlbums = container.settingsStore,
+                )
+            }
+        }
+    }
+
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = Routes.SWIPE) {
         composable(Routes.SWIPE) {
-            val viewModel: SwipeViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        SwipeViewModel(
-                            source = container.mediaRepository,
-                            reviewedDao = container.database.reviewedDao(),
-                            pendingDao = container.database.pendingDao(),
-                            createdAlbumDao = container.database.createdAlbumDao(),
-                            recentAlbums = container.settingsStore,
-                        )
-                    }
-                },
-            )
+            val viewModel: SwipeViewModel = viewModel(factory = swipeFactory)
             // Reload when access changes and when coming back from Settings.
             LaunchedEffect(accessVersion) { viewModel.refresh() }
+            // Settings switch "Include videos".
+            LaunchedEffect(includeVideos) { viewModel.setIncludeVideos(includeVideos) }
             val state by viewModel.state.collectAsStateWithLifecycle()
             SwipeScreen(
                 state = state,
@@ -140,6 +149,13 @@ private fun SwipeSortRoot(container: AppContainer) {
                 onOpenAlbumPicker = viewModel::openAlbumPicker,
                 onDismissAlbumPicker = viewModel::dismissAlbumPicker,
                 albumForNewName = viewModel::albumForNewName,
+                onSetFilter = viewModel::setFilter,
+                onLoadFilterAlbums = viewModel::loadFilterAlbums,
+                onOpenTimeline = {
+                    viewModel.loadTimeline()
+                    navController.navigate(Routes.TIMELINE)
+                },
+                onOpenViewer = { navController.navigate(Routes.VIEWER) },
                 onChangeAccess = requestAccess,
                 onOpenReview = { navController.navigate(Routes.REVIEW) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
@@ -147,10 +163,38 @@ private fun SwipeSortRoot(container: AppContainer) {
         }
         composable(Routes.SETTINGS) {
             SettingsScreen(
-                onBack = { navController.popBackStack() },
+                settings = container.settingsStore,
+                versionName = remember {
+                    context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+                },
+                keptCount = { container.database.reviewedDao().count() },
                 onResetReviewed = { container.database.reviewedDao().clear() },
                 onOpenTrash = { navController.navigate(Routes.TRASH) },
+                onBack = { navController.popBackStack() },
             )
+        }
+        // Timeline and viewer share the swipe screen's ViewModel (same stack, same filter).
+        composable(Routes.TIMELINE) { entry ->
+            val owner = remember(entry) { navController.getBackStackEntry(Routes.SWIPE) }
+            val viewModel: SwipeViewModel = viewModel(viewModelStoreOwner = owner, factory = swipeFactory)
+            val groups by viewModel.timeline.collectAsStateWithLifecycle()
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            TimelineScreen(
+                groups = groups,
+                selected = state.filter.month,
+                onPick = { month ->
+                    viewModel.setFilter(state.filter.copy(month = month))
+                    navController.popBackStack()
+                },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(Routes.VIEWER) { entry ->
+            val owner = remember(entry) { navController.getBackStackEntry(Routes.SWIPE) }
+            val viewModel: SwipeViewModel = viewModel(viewModelStoreOwner = owner, factory = swipeFactory)
+            // The photo that was on top when the viewer opened.
+            val item = remember { viewModel.state.value.cards.firstOrNull() }
+            ViewerScreen(item = item, onClose = { navController.popBackStack() })
         }
         composable(Routes.REVIEW) {
             val viewModel: ReviewViewModel = viewModel(
@@ -163,6 +207,7 @@ private fun SwipeSortRoot(container: AppContainer) {
                             createdAlbumDao = container.database.createdAlbumDao(),
                             mover = container.mediaActions,
                             deletePermanently = { container.settingsStore.deletePermanently.first() },
+                            recordStats = container.settingsStore::addStats,
                         )
                     }
                 },

@@ -66,6 +66,8 @@ class ReviewViewModel(
     private val createdAlbumDao: CreatedAlbumDao,
     private val mover: MediaMover,
     private val deletePermanently: suspend () -> Boolean,
+    /** Adds to the all-time totals shown in Settings: (deleted, moved, freedBytes). */
+    private val recordStats: suspend (Int, Int, Long) -> Unit = { _, _, _ -> },
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -184,6 +186,7 @@ class ReviewViewModel(
                 }
             }
 
+            if (deleted > 0 || moved > 0) recordStats(deleted, moved, freed)
             reload()
             _state.update {
                 it.copy(

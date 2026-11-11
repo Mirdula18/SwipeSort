@@ -14,6 +14,11 @@ import com.mirdula.swipesort.data.prefs.RecentAlbums
 import com.mirdula.swipesort.domain.Action
 import com.mirdula.swipesort.domain.Album
 import com.mirdula.swipesort.domain.AlbumNames
+import com.mirdula.swipesort.domain.Filter
+import com.mirdula.swipesort.domain.MediaFilter
+import com.mirdula.swipesort.domain.MediaType
+import com.mirdula.swipesort.domain.MonthGroup
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +29,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.time.ZoneId
 
 /** Numbers for the "All caught up" screen. Counts only what was done since the app was opened. */
 data class SessionStats(
@@ -57,6 +64,12 @@ data class SwipeUiState(
     val emptyGallery: Boolean = false,
     /** Not null while the album picker is open. */
     val albumPicker: AlbumPickerState? = null,
+    /** What the stack currently shows (type, order, album, month). */
+    val filter: Filter = Filter(),
+    /** True when the stack is empty only because of the filter (other photos are still waiting). */
+    val filteredOut: Boolean = false,
+    /** Albums to choose from in the filter sheet (loaded when the sheet opens). */
+    val filterAlbums: List<Album> = emptyList(),
 )
 
 sealed interface SwipeEvent {
@@ -80,10 +93,23 @@ class SwipeViewModel(
     private val createdAlbumDao: CreatedAlbumDao,
     private val recentAlbums: RecentAlbums,
     private val now: () -> Long = System::currentTimeMillis,
+    private val zone: ZoneId = ZoneId.systemDefault(),
+    /** Keeps the Random order the same for the whole session. */
+    private val seed: Long = System.nanoTime(),
 ) : ViewModel() {
 
     private data class Entry(val item: MediaItem, val action: Action)
 
+    /** Everything not yet kept or queued, as last read from the phone (before filtering). */
+    private var base: List<MediaItem> = emptyList()
+
+    /** Ids acted on since [base] was read. */
+    private val removed = HashSet<Long>()
+
+    private var filter = Filter()
+    private var filterAlbums: List<Album> = emptyList()
+
+    /** The filtered, ordered stack. */
     private val deck = ArrayDeque<MediaItem>()
 
     /** Undo stack. Session only (in memory). */
@@ -129,8 +155,9 @@ class SwipeViewModel(
                     reviewed = reviewedDao.count()
                 }
                 if (startedAt == mutations) {
-                    deck.clear()
-                    deck.addAll(items)
+                    base = items
+                    removed.clear()
+                    rebuildDeck()
                     pendingCount = pending
                     reviewedCount = reviewed
                     loaded = true
@@ -148,6 +175,7 @@ class SwipeViewModel(
     fun act(action: Action) {
         val item = deck.removeFirstOrNull() ?: return
         history.addLast(Entry(item, action))
+        removed += item.id
         mutations++
         picker = null
         when (action) {
@@ -196,6 +224,8 @@ class SwipeViewModel(
         // The card may already be back in the deck (e.g. after "Reset reviewed photos").
         deck.removeAll { it.id == entry.item.id }
         deck.addFirst(entry.item)
+        removed -= entry.item.id
+        if (base.none { it.id == entry.item.id }) base = listOf(entry.item) + base
         when (entry.action) {
             Action.Keep -> reviewedCount = (reviewedCount - 1).coerceAtLeast(0)
             Action.Delete, is Action.Move -> pendingCount = (pendingCount - 1).coerceAtLeast(0)
@@ -209,6 +239,55 @@ class SwipeViewModel(
                     Action.Keep -> reviewedDao.delete(entry.item.id)
                     Action.Delete, is Action.Move -> pendingDao.delete(entry.item.id)
                 }
+            }
+        }
+    }
+
+    // ---- Filters and timeline ---------------------------------------------------------
+
+    private fun rebuildDeck() {
+        deck.clear()
+        val available = if (removed.isEmpty()) base else base.filter { it.id !in removed }
+        deck.addAll(MediaFilter.apply(available, filter, seed, zone))
+    }
+
+    /** Changes what the stack shows. Applied immediately. */
+    fun setFilter(newFilter: Filter) {
+        if (newFilter == filter) return
+        filter = newFilter
+        picker = null
+        rebuildDeck()
+        publish()
+    }
+
+    /** Settings switch "Include videos". */
+    fun setIncludeVideos(include: Boolean) {
+        when {
+            !include && filter.type != MediaType.PHOTOS -> setFilter(filter.copy(type = MediaType.PHOTOS))
+            include && filter.type == MediaType.PHOTOS -> setFilter(filter.copy(type = MediaType.BOTH))
+        }
+    }
+
+    /** Loads the album list for the filter sheet. */
+    fun loadFilterAlbums() {
+        viewModelScope.launch {
+            filterAlbums = source.loadAlbums().sortedBy { it.name.lowercase() }
+            publish()
+        }
+    }
+
+    private val _timeline = MutableStateFlow<List<MonthGroup>?>(null)
+
+    /** Months that still have photos to review, newest first. Null while loading. */
+    val timeline: StateFlow<List<MonthGroup>?> = _timeline.asStateFlow()
+
+    /** Builds the timeline from the photos still waiting (respects the type and album filter). */
+    fun loadTimeline() {
+        val available = if (removed.isEmpty()) base else base.filter { it.id !in removed }
+        val current = filter
+        viewModelScope.launch {
+            _timeline.value = withContext(Dispatchers.Default) {
+                MediaFilter.timeline(available, current, zone)
             }
         }
     }
@@ -290,8 +369,11 @@ class SwipeViewModel(
             pendingCount = pendingCount,
             canUndo = history.isNotEmpty(),
             session = SessionStats(kept, toDelete, moved, bytes),
-            emptyGallery = loaded && deck.isEmpty() && pendingCount == 0 && reviewedCount == 0,
+            emptyGallery = loaded && base.isEmpty() && pendingCount == 0 && reviewedCount == 0,
             albumPicker = picker,
+            filter = filter,
+            filteredOut = loaded && deck.isEmpty() && base.size > removed.size,
+            filterAlbums = filterAlbums,
         )
     }
 

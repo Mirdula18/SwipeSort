@@ -11,6 +11,9 @@ import com.mirdula.swipesort.data.media.MediaSource
 import com.mirdula.swipesort.data.prefs.RecentAlbums
 import com.mirdula.swipesort.domain.Action
 import com.mirdula.swipesort.domain.Album
+import com.mirdula.swipesort.domain.Filter
+import com.mirdula.swipesort.domain.MediaType
+import com.mirdula.swipesort.domain.SortOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +28,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SwipeViewModelTest {
@@ -48,7 +52,7 @@ class SwipeViewModelTest {
     private val recents = FakeRecentAlbums()
 
     private fun newViewModel() =
-        SwipeViewModel(gallery, reviewed, pending, created, recents, now = { 1_000L })
+        SwipeViewModel(gallery, reviewed, pending, created, recents, now = { 1_000L }, zone = ZoneOffset.UTC, seed = 7L)
 
     private fun SwipeViewModel.topId(): Long? = state.value.cards.firstOrNull()?.id
 
@@ -254,6 +258,45 @@ class SwipeViewModelTest {
         var list = emptyList<String>()
         for (path in listOf("a/", "b/", "c/", "a/", "d/")) list = RecentAlbums.updated(list, path)
         assertEquals(listOf("d/", "a/", "c/"), list)
+    }
+
+    @Test
+    fun `a filter narrows the stack and undo still works`() {
+        gallery.photos(4) // sizes 1 MB .. 4 MB, photo 1 is the newest
+        val vm = newViewModel()
+
+        vm.setFilter(Filter(order = SortOrder.LARGEST))
+        assertEquals(listOf(4L, 3L, 2L, 1L), vm.state.value.cards.map { it.id })
+        assertTrue(vm.state.value.filter.isActive)
+
+        vm.act(Action.Delete) // photo 4
+        assertEquals(3L, vm.topId())
+        vm.undo()
+        assertEquals(4L, vm.topId())
+        assertEquals(4, vm.state.value.remaining)
+
+        // A photo acted on under one filter does not come back under another.
+        vm.act(Action.Keep) // photo 4
+        vm.setFilter(Filter())
+        assertEquals(listOf(1L, 2L, 3L), vm.state.value.cards.map { it.id })
+    }
+
+    @Test
+    fun `an empty filter result is not the same as all caught up`() {
+        gallery.photos(2)
+        val vm = newViewModel()
+
+        vm.setFilter(Filter(type = MediaType.VIDEOS))
+
+        assertTrue(vm.state.value.cards.isEmpty())
+        assertTrue(vm.state.value.filteredOut)
+        assertFalse(vm.state.value.emptyGallery)
+
+        vm.setIncludeVideos(false) // Settings switch: photos only
+        assertEquals(MediaType.PHOTOS, vm.state.value.filter.type)
+        assertEquals(2, vm.state.value.remaining)
+        vm.setIncludeVideos(true)
+        assertEquals(MediaType.BOTH, vm.state.value.filter.type)
     }
 
     @Test

@@ -21,11 +21,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PendingActions
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
@@ -41,10 +43,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,11 +61,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mirdula.swipesort.domain.Action
 import com.mirdula.swipesort.domain.Album
+import com.mirdula.swipesort.domain.Filter
 import com.mirdula.swipesort.ui.album.AlbumPickerSheet
 import com.mirdula.swipesort.ui.common.formatCount
+import com.mirdula.swipesort.ui.common.formatMonth
+import com.mirdula.swipesort.ui.filter.FilterSheet
 import com.mirdula.swipesort.ui.common.formatSize
 import com.mirdula.swipesort.ui.theme.AlbumBlue
 import com.mirdula.swipesort.ui.theme.DeleteRed
@@ -81,11 +91,29 @@ fun SwipeScreen(
     onOpenAlbumPicker: () -> Unit,
     onDismissAlbumPicker: () -> Unit,
     albumForNewName: (String) -> Album?,
+    onSetFilter: (Filter) -> Unit,
+    onLoadFilterAlbums: () -> Unit,
+    onOpenTimeline: () -> Unit,
+    onOpenViewer: () -> Unit,
     onChangeAccess: () -> Unit,
     onOpenReview: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+
+    if (showFilters) {
+        FilterSheet(
+            filter = state.filter,
+            albums = state.filterAlbums,
+            onChange = onSetFilter,
+            onOpenTimeline = {
+                showFilters = false
+                onOpenTimeline()
+            },
+            onDismiss = { showFilters = false },
+        )
+    }
     val currentOnUndo by rememberUpdatedState(onUndo)
 
     // "Kept · Undo" for 4 seconds after each action. A newer event replaces the older snackbar.
@@ -136,6 +164,11 @@ fun SwipeScreen(
             TopBar(
                 state = state,
                 onOpenSettings = onOpenSettings,
+                onOpenFilters = {
+                    onLoadFilterAlbums()
+                    showFilters = true
+                },
+                onOpenTimeline = onOpenTimeline,
                 onOpenReview = onOpenReview,
             )
         },
@@ -168,6 +201,7 @@ fun SwipeScreen(
                         hapticsEnabled = hapticsEnabled,
                         locked = state.albumPicker != null,
                         onLongPress = onOpenAlbumPicker,
+                        onTap = onOpenViewer,
                         onSwiped = onAction,
                         modifier = Modifier
                             .fillMaxSize()
@@ -176,6 +210,11 @@ fun SwipeScreen(
 
                     state.emptyGallery -> EmptyGallery()
 
+                    state.filteredOut -> FilteredOut(
+                        filter = state.filter,
+                        onClear = { onSetFilter(Filter()) },
+                        onOpenTimeline = onOpenTimeline,
+                    )
                     else -> AllDone(state, onOpenReview)
                 }
             }
@@ -194,7 +233,13 @@ fun SwipeScreen(
 }
 
 @Composable
-private fun TopBar(state: SwipeUiState, onOpenSettings: () -> Unit, onOpenReview: () -> Unit) {
+private fun TopBar(
+    state: SwipeUiState,
+    onOpenSettings: () -> Unit,
+    onOpenFilters: () -> Unit,
+    onOpenTimeline: () -> Unit,
+    onOpenReview: () -> Unit,
+) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Row(
             modifier = Modifier
@@ -207,13 +252,53 @@ private fun TopBar(state: SwipeUiState, onOpenSettings: () -> Unit, onOpenReview
             IconButton(onClick = onOpenSettings) {
                 Icon(Icons.Filled.Settings, contentDescription = "Settings")
             }
-            Text(
-                text = if (state.loading) "" else "${formatCount(state.remaining)} left",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
+            IconButton(onClick = onOpenFilters) {
+                Icon(
+                    Icons.Filled.Tune,
+                    contentDescription = if (state.filter.isActive) "Filters (active)" else "Filters",
+                    tint = if (state.filter.isActive) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
+            }
+            IconButton(onClick = onOpenTimeline) {
+                Icon(
+                    Icons.Filled.CalendarMonth,
+                    contentDescription = "Timeline: jump to a month",
+                    tint = if (state.filter.month != null) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
+            }
+            Column(
                 modifier = Modifier.weight(1f),
-            )
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = if (state.loading) "" else "${formatCount(state.remaining)} left",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                // What is being cleaned right now, e.g. "March 2024 · Screenshots".
+                val scope = listOfNotNull(
+                    state.filter.month?.let { formatMonth(it) },
+                    state.filter.albumName,
+                ).joinToString(" · ")
+                if (scope.isNotEmpty()) {
+                    Text(
+                        text = scope,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             PendingBadge(state.pendingCount, onOpenReview)
         }
     }
@@ -224,7 +309,7 @@ private fun TopBar(state: SwipeUiState, onOpenSettings: () -> Unit, onOpenReview
 private fun PendingBadge(count: Int, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .padding(end = 12.dp)
+            .padding(end = 8.dp)
             .heightIn(min = 48.dp)
             .clip(CircleShape)
             .clickable(onClickLabel = "Open review", onClick = onClick)
@@ -244,7 +329,7 @@ private fun PendingBadge(count: Int, onClick: () -> Unit) {
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(4.dp))
-        Text(text = "Review ${formatCount(count)}", style = MaterialTheme.typography.labelLarge)
+        Text(text = formatCount(count), style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -356,6 +441,41 @@ private fun StatLine(label: String, value: String) {
             modifier = Modifier.weight(1f),
         )
         Text(text = value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** The stack is empty only because of the filter. */
+@Composable
+private fun FilteredOut(filter: Filter, onClear: () -> Unit, onOpenTimeline: () -> Unit) {
+    Column(
+        modifier = Modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = if (filter.month != null) {
+                "${formatMonth(filter.month)} is done \uD83C\uDF89"
+            } else {
+                "Nothing left for this filter"
+            },
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "There are more photos outside this filter.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = onOpenTimeline, modifier = Modifier.heightIn(min = 52.dp)) {
+            Text("Pick another month")
+        }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = onClear, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Show everything")
+        }
     }
 }
 

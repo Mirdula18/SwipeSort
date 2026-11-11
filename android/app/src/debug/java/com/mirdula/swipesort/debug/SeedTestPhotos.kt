@@ -1,5 +1,6 @@
 package com.mirdula.swipesort.debug
 
+import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -7,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.media.ExifInterface
 import android.provider.MediaStore
 import android.util.Log
 import androidx.core.graphics.createBitmap
@@ -30,12 +32,15 @@ object SeedTestPhotos {
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
     /** @return how many pictures were added. */
+    // The platform ExifInterface is enough here (debug-only, JPEG we just wrote) and avoids an extra library.
+    @SuppressLint("ExifInterface")
     suspend fun seed(context: Context, count: Int): Int = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val now = System.currentTimeMillis()
         val batch = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(now))
         val dateLabel = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
+        val exifFormat = SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US)
         var added = 0
 
         for (i in 1..count) {
@@ -59,6 +64,17 @@ object SeedTestPhotos {
                 val written = resolver.openOutputStream(uri)?.use { out ->
                     bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
                 } ?: false
+                // Write the date into the picture itself (EXIF); the gallery reads it from there.
+                if (written) {
+                    resolver.openFileDescriptor(uri, "rw")?.use { fd ->
+                        ExifInterface(fd.fileDescriptor).apply {
+                            val stamp = exifFormat.format(Date(taken))
+                            setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, stamp)
+                            setAttribute(ExifInterface.TAG_DATETIME, stamp)
+                            saveAttributes()
+                        }
+                    }
+                }
                 resolver.update(
                     uri,
                     ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
