@@ -1,6 +1,5 @@
 package com.mirdula.swipesort.data.media
 
-import android.content.ContentUris
 import android.content.Context
 import android.database.ContentObserver
 import android.net.Uri
@@ -22,7 +21,7 @@ class MediaRepository(
     private val context: Context,
     private val reviewedDao: ReviewedDao,
     private val pendingDao: PendingDao,
-) {
+) : MediaSource {
     private val resolver get() = context.contentResolver
 
     private val filesUri: Uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -32,7 +31,7 @@ class MediaRepository(
      * without the ones already kept (reviewed) or waiting in the pending queue.
      * Loads metadata only.
      */
-    suspend fun loadUnreviewed(): List<MediaItem> = withContext(Dispatchers.IO) {
+    override suspend fun loadUnreviewed(): List<MediaItem> = withContext(Dispatchers.IO) {
         val hidden = HashSet<Long>()
         hidden.addAll(reviewedDao.allIds())
         hidden.addAll(pendingDao.allIds())
@@ -87,17 +86,11 @@ class MediaRepository(
                     val id = c.getLong(idCol)
                     val isVideo =
                         c.getInt(typeCol) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
-                    val baseUri = if (isVideo) {
-                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-                    } else {
-                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-                    }
                     val taken = if (c.isNull(takenCol)) 0L else c.getLong(takenCol)
                     // DATE_ADDED is in seconds, DATE_TAKEN in milliseconds.
                     val date = if (taken > 0L) taken else c.getLong(addedCol) * 1000L
                     items += MediaItem(
                         id = id,
-                        uri = ContentUris.withAppendedId(baseUri, id),
                         isVideo = isVideo,
                         name = c.getString(nameCol).orEmpty(),
                         mime = c.getString(mimeCol).orEmpty(),
@@ -122,8 +115,25 @@ class MediaRepository(
         return items
     }
 
+    /**
+     * Forgets kept/queued photos that no longer exist on the phone (deleted in another app).
+     * Call only with FULL photo access: with limited access, photos the app cannot see
+     * would wrongly look missing.
+     */
+    suspend fun pruneMissing() = withContext(Dispatchers.IO) {
+        val existing = queryAll().mapTo(HashSet()) { it.id }
+        if (existing.isEmpty()) return@withContext // storage not readable right now: do nothing
+        val goneReviewed = reviewedDao.allIds().filter { it !in existing }
+        val gonePending = pendingDao.allIds().filter { it !in existing }
+        goneReviewed.chunked(500).forEach { reviewedDao.deleteIds(it) }
+        gonePending.chunked(500).forEach { pendingDao.deleteIds(it) }
+        if (goneReviewed.isNotEmpty() || gonePending.isNotEmpty()) {
+            Log.d(TAG, "Pruned ${goneReviewed.size} reviewed and ${gonePending.size} pending entries")
+        }
+    }
+
     /** Emits every time the gallery changes outside the app (new photo, deleted in another app...). */
-    fun changes(): Flow<Unit> = callbackFlow {
+    override fun changes(): Flow<Unit> = callbackFlow {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
                 trySend(Unit)

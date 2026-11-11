@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,12 +28,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.mirdula.swipesort.di.AppContainer
-import com.mirdula.swipesort.ui.home.HomeScreen
-import com.mirdula.swipesort.ui.home.HomeViewModel
 import com.mirdula.swipesort.ui.permission.MediaAccess
 import com.mirdula.swipesort.ui.permission.MediaPermissions
 import com.mirdula.swipesort.ui.permission.PermissionScreen
 import com.mirdula.swipesort.ui.settings.SettingsScreen
+import com.mirdula.swipesort.ui.swipe.SwipeScreen
+import com.mirdula.swipesort.ui.swipe.SwipeViewModel
 import com.mirdula.swipesort.ui.theme.SwipeSortTheme
 import kotlinx.coroutines.launch
 
@@ -50,7 +51,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private object Routes {
-    const val HOME = "home"
+    const val SWIPE = "swipe"
     const val SETTINGS = "settings"
 }
 
@@ -60,9 +61,10 @@ private fun SwipeSortRoot(container: AppContainer) {
     val scope = rememberCoroutineScope()
 
     var access by remember { mutableStateOf(MediaPermissions.check(context)) }
-    // Bumped when access changes so the gallery is reloaded (e.g. the user picked other photos).
-    var accessVersion by remember { mutableStateOf(0) }
+    // Bumped when access may have changed so the gallery is reloaded (e.g. the user picked other photos).
+    var accessVersion by remember { mutableIntStateOf(0) }
     val asked by container.settingsStore.permissionAsked.collectAsStateWithLifecycle(initialValue = false)
+    val hapticsEnabled by container.settingsStore.hapticsEnabled.collectAsStateWithLifecycle(initialValue = true)
 
     fun recheck() {
         access = MediaPermissions.check(context)
@@ -96,25 +98,44 @@ private fun SwipeSortRoot(container: AppContainer) {
         return
     }
 
+    // Once per launch (full access only): forget kept/queued photos that no longer exist.
+    LaunchedEffect(access) {
+        if (access == MediaAccess.FULL) container.mediaRepository.pruneMissing()
+    }
+
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = Routes.HOME) {
-        composable(Routes.HOME) {
-            val viewModel: HomeViewModel = viewModel(
+    NavHost(navController = navController, startDestination = Routes.SWIPE) {
+        composable(Routes.SWIPE) {
+            val viewModel: SwipeViewModel = viewModel(
                 factory = viewModelFactory {
-                    initializer { HomeViewModel(container.mediaRepository) }
+                    initializer {
+                        SwipeViewModel(
+                            source = container.mediaRepository,
+                            reviewedDao = container.database.reviewedDao(),
+                            pendingDao = container.database.pendingDao(),
+                        )
+                    }
                 },
             )
+            // Reload when access changes and when coming back from Settings.
             LaunchedEffect(accessVersion) { viewModel.refresh() }
             val state by viewModel.state.collectAsStateWithLifecycle()
-            HomeScreen(
+            SwipeScreen(
                 state = state,
+                events = viewModel.events,
                 limitedAccess = access == MediaAccess.LIMITED,
+                hapticsEnabled = hapticsEnabled,
+                onAction = viewModel::act,
+                onUndo = viewModel::undo,
                 onChangeAccess = requestAccess,
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
         }
         composable(Routes.SETTINGS) {
-            SettingsScreen(onBack = { navController.popBackStack() })
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onResetReviewed = { container.database.reviewedDao().clear() },
+            )
         }
     }
 }

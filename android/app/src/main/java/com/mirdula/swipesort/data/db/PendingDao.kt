@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PendingDao {
@@ -15,11 +14,15 @@ interface PendingDao {
     suspend fun all(): List<PendingAction>
 
     @Query("SELECT COUNT(*) FROM pending")
-    fun count(): Flow<Int>
+    suspend fun count(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(action: PendingAction)
 
     @Query("DELETE FROM pending WHERE mediaId = :mediaId")
     suspend fun delete(mediaId: Long)
+
+    /** Keep the list under ~900 ids per call (SQLite limit). */
+    @Query("DELETE FROM pending WHERE mediaId IN (:mediaIds)")
+    suspend fun deleteIds(mediaIds: List<Long>)
 }

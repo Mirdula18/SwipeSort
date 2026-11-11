@@ -1,0 +1,12 @@
+package com.mirdula.swipesort.data.media
+
+import kotlinx.coroutines.flow.Flow
+
+/** What the swipe screen needs from the gallery. [MediaRepository] is the real one; tests use a fake. */
+interface MediaSource {
+    /** Photos/videos not yet kept and not waiting in the pending queue, newest first. */
+    suspend fun loadUnreviewed(): List<MediaItem>
+
+    /** Emits when the gallery changes outside the app. */
+    fun changes(): Flow<Unit>
+}

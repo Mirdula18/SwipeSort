@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -17,6 +18,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,14 +32,46 @@ import androidx.compose.ui.unit.dp
 import com.mirdula.swipesort.debug.SeedTestPhotos
 import kotlinx.coroutines.launch
 
-/** M1 version: debug test-photo seeding + privacy note. The real settings arrive in M5. */
+/** Early version: reset reviewed photos, debug test-photo seeding, privacy note. The rest arrives in M5. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onResetReviewed: suspend () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var seeding by remember { mutableStateOf(false) }
     var seedMessage by remember { mutableStateOf<String?>(null) }
+    var confirmReset by remember { mutableStateOf(false) }
+    var resetDone by remember { mutableStateOf(false) }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text("Reset reviewed photos?") },
+            text = {
+                Text(
+                    "Every photo you kept will be shown again in the swipe stack. " +
+                        "No photo is changed or deleted, and photos marked to delete stay marked.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmReset = false
+                        scope.launch {
+                            onResetReviewed()
+                            resetDone = true
+                        }
+                    },
+                ) { Text("Reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReset = false }) { Text("Cancel") }
+            },
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -57,6 +91,17 @@ fun SettingsScreen(onBack: () -> Unit) {
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
         ) {
+            SettingsItem(
+                title = "Reset reviewed photos",
+                subtitle = if (resetDone) {
+                    "Done. All kept photos will appear again."
+                } else {
+                    "All kept photos will appear again in the swipe stack."
+                },
+                enabled = true,
+                onClick = { confirmReset = true },
+            )
+            HorizontalDivider()
             if (SeedTestPhotos.available) {
                 SettingsItem(
                     title = "Seed 40 test photos",

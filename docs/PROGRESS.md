@@ -21,7 +21,7 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
   - [x] `.\gradlew.bat assembleDebug` passes on the empty project (Gradle 9.4.1, AGP 9.2.1, Java 21)
   - [x] `adb devices` shows the phone
   - [x] First git commit
-- [ ] **M1 — Skeleton, permission, gallery loading** (built and installed 2026-11-11; waiting for the owner's phone test)
+- [x] **M1 — Skeleton, permission, gallery loading** (done 2026-11-11, owner confirmed)
   - [x] Jetpack Compose added through the version catalog (Compose BOM 2026.09.00 + Kotlin Compose compiler plugin 2.3.21, same version as the Kotlin Gradle plugin)
   - [x] Dependencies: activity-compose, lifecycle, navigation-compose, Coil 3 (+ coil-video), Room (KSP), DataStore, coroutines
   - [x] `MainActivity` registered as the launcher activity; `SwipeSortApp` + `AppContainer`
@@ -32,8 +32,19 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
   - [x] Temporary home screen: "N photos found" + newest photo
   - [x] Debug-only "Seed 40 test photos" in Settings (`src/debug`, empty twin in `src/release`)
   - [x] `assembleDebug`, `lintDebug` (0 errors), `testDebugUnitTest` pass; `installDebug` on the A55 OK
+  - [x] Owner tested on the phone (photo count + seeding confirmed)
+- [ ] **M2 — Swipe stack, keep/delete queue, undo** (built and installed 2026-11-11; waiting for the owner's phone test)
+  - [x] Card stack: top card + 2 peeking, drag with rotation (max 12°), KEEP/DELETE stamps, 30% threshold or fling (1000 dp/s), spring-back
+  - [x] Haptics: light tick at the threshold, stronger one on commit (follows the stored haptics setting)
+  - [x] Bottom buttons: delete, undo, keep (album button comes with M3)
+  - [x] Keep -> Room `reviewed`; Delete -> Room `pending` queue (nothing is deleted)
+  - [x] Undo stack (session only, any number of steps) + 4-second snackbar with Undo
+  - [x] "N left" counter, pending badge, All-caught-up screen with session stats, empty-gallery message
+  - [x] Pre-loads the next cards' images
+  - [x] At launch (full access only): forgets kept/queued photos that no longer exist
+  - [x] Settings: "Reset reviewed photos" with confirmation (brought forward from M5 to make testing easy)
+  - [x] 10 unit tests for queue/undo (`SwipeViewModelTest`) pass; lint 0 errors
   - [ ] Owner tested on the phone
-- [ ] **M2 — Swipe stack, keep/delete queue, undo**
 - [ ] **M3 — Touch-and-hold album picker**
 - [ ] **M4 — Review & apply + Trash/restore**
 - [ ] **M5 — Filters, viewer, settings, polish**
@@ -50,7 +61,8 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
 - Lint only reports "newer version available" notes (AGP 9.5.1, Kotlin 2.4.21, Coil 3.6.3, test libs). Left alone on purpose: the current set builds and works.
 - The first build after adding libraries is slow (10–15 min of downloads) and once stalled; `.\gradlew.bat --stop` then building again fixed it.
 - `android:allowBackup` is off and the wizard's backup-rule files were removed: stored photo IDs only make sense on the phone they came from.
-- Not done yet (planned for M2): dropping reviewed/pending IDs whose photo no longer exists at launch.
+- Seeded test photos all show today's date: MediaStore ignores the DATE_TAKEN we set because the JPEGs have no EXIF date. Fix before the date filter in M5 (write EXIF with the platform `android.media.ExifInterface`; no new library needed).
+- Not in M2 on purpose: tap -> viewer (M5), touch-and-hold -> album picker (M3), Review button (M4; the top-right badge only shows the count for now).
 - v2 idea (not building now): duplicate / similar-photo detection.
 
 ## Log
@@ -59,4 +71,5 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
 - 2026-11-11 — Environment checked by Claude. Environment variables and git settings fixed. Still waiting on the owner for: the wizard project in `android\` and plugging in the phone (`adb devices` was empty).
 - 2026-11-11 — M0 finished. Owner created the wizard project and connected the phone; empty project builds; first commit made. Waiting for "next" before M1.
 - 2026-11-11 — M1 built, installed on the A55 and committed. Welcome screen and system permission popup confirmed by screenshot. Waiting for the owner's test results.
+- 2026-11-11 — M2 built, installed and committed. Waiting for the owner's test results.
 - Note: plain `java` in PowerShell finds an older Oracle Java 17 first. That is harmless — Gradle uses JAVA_HOME (Android Studio's Java 21).

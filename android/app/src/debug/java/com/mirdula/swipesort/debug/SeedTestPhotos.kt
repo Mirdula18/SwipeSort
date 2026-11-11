@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.provider.MediaStore
 import android.util.Log
+import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -78,7 +79,7 @@ object SeedTestPhotos {
     private fun draw(number: Int, date: String, landscape: Boolean): Bitmap {
         val w = if (landscape) 1440 else 1080
         val h = if (landscape) 1080 else 1440
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(w, h)
         val canvas = Canvas(bitmap)
         val hue = (number * 47) % 360
         canvas.drawColor(Color.HSVToColor(floatArrayOf(hue.toFloat(), 0.65f, 0.80f)))
