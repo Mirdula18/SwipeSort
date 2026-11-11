@@ -1,0 +1,26 @@
+# Build output and caches
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+
+# Machine-specific / secret files - never commit
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# Android Studio
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Reports written by tools\*.ps1
+tools/*-report.txt
