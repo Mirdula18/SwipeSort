@@ -113,6 +113,8 @@ private fun SwipeSortRoot(container: AppContainer) {
                             source = container.mediaRepository,
                             reviewedDao = container.database.reviewedDao(),
                             pendingDao = container.database.pendingDao(),
+                            createdAlbumDao = container.database.createdAlbumDao(),
+                            recentAlbums = container.settingsStore,
                         )
                     }
                 },
@@ -127,6 +129,9 @@ private fun SwipeSortRoot(container: AppContainer) {
                 hapticsEnabled = hapticsEnabled,
                 onAction = viewModel::act,
                 onUndo = viewModel::undo,
+                onOpenAlbumPicker = viewModel::openAlbumPicker,
+                onDismissAlbumPicker = viewModel::dismissAlbumPicker,
+                albumForNewName = viewModel::albumForNewName,
                 onChangeAccess = requestAccess,
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )

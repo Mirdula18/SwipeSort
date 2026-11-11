@@ -9,6 +9,7 @@ import android.provider.MediaStore
 import android.util.Log
 import com.mirdula.swipesort.data.db.PendingDao
 import com.mirdula.swipesort.data.db.ReviewedDao
+import com.mirdula.swipesort.domain.Album
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -36,9 +37,35 @@ class MediaRepository(
         hidden.addAll(reviewedDao.allIds())
         hidden.addAll(pendingDao.allIds())
         val all = queryAll()
+        lastAll = all
         val result = if (hidden.isEmpty()) all else all.filter { it.id !in hidden }
         Log.d(TAG, "Gallery loaded: ${all.size} items, ${result.size} not reviewed yet")
         result
+    }
+
+    /** Result of the latest full gallery read (refreshed on every gallery change), reused for albums. */
+    @Volatile
+    private var lastAll: List<MediaItem>? = null
+
+    override suspend fun loadAlbums(): List<Album> = withContext(Dispatchers.IO) {
+        val all = lastAll ?: queryAll().also { lastAll = it }
+        // Items are newest first, so the first one seen in a folder is its cover.
+        val covers = LinkedHashMap<String, MediaItem>()
+        val counts = HashMap<String, Int>()
+        for (item in all) {
+            val path = item.relativePath
+            if (path.isBlank()) continue // files in the storage root are not in an album
+            if (path !in covers) covers[path] = item
+            counts[path] = (counts[path] ?: 0) + 1
+        }
+        covers.map { (path, cover) ->
+            Album(
+                name = cover.bucketName.ifEmpty { path.trimEnd('/').substringAfterLast('/') },
+                relativePath = path,
+                cover = cover,
+                count = counts[path] ?: 0,
+            )
+        }
     }
 
     private fun queryAll(): List<MediaItem> {

@@ -23,7 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.PendingActions
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
@@ -55,8 +56,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mirdula.swipesort.domain.Action
+import com.mirdula.swipesort.domain.Album
+import com.mirdula.swipesort.ui.album.AlbumPickerSheet
 import com.mirdula.swipesort.ui.common.formatCount
 import com.mirdula.swipesort.ui.common.formatSize
+import com.mirdula.swipesort.ui.theme.AlbumBlue
 import com.mirdula.swipesort.ui.theme.DeleteRed
 import com.mirdula.swipesort.ui.theme.KeepGreen
 import kotlinx.coroutines.channels.BufferOverflow
@@ -73,6 +77,9 @@ fun SwipeScreen(
     hapticsEnabled: Boolean,
     onAction: (Action) -> Unit,
     onUndo: () -> Unit,
+    onOpenAlbumPicker: () -> Unit,
+    onDismissAlbumPicker: () -> Unit,
+    albumForNewName: (String) -> Album?,
     onChangeAccess: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -88,6 +95,7 @@ fun SwipeScreen(
                         message = when (event.action) {
                             Action.Keep -> "Kept"
                             Action.Delete -> "Marked to delete"
+                            is Action.Move -> "Moved to ${event.action.albumName}"
                         },
                         actionLabel = "Undo",
                         duration = SnackbarDuration.Short,
@@ -100,11 +108,24 @@ fun SwipeScreen(
         }
     }
 
-    // Button presses are sent to the card stack so they use the same fly-off animation.
+    // Button presses and album choices are sent to the card stack so they use the same
+    // fly-off animation as a finger swipe.
     val commands = remember {
-        MutableSharedFlow<SwipeDirection>(
+        MutableSharedFlow<Action>(
             extraBufferCapacity = 1,
             onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
+    }
+
+    state.albumPicker?.let { picker ->
+        AlbumPickerSheet(
+            state = picker,
+            albumForNewName = albumForNewName,
+            onPick = { album ->
+                onDismissAlbumPicker()
+                commands.tryEmit(Action.Move(album.name, album.relativePath))
+            },
+            onDismiss = onDismissAlbumPicker,
         )
     }
 
@@ -142,11 +163,9 @@ fun SwipeScreen(
                         cards = state.cards,
                         commands = commands,
                         hapticsEnabled = hapticsEnabled,
-                        onSwiped = { direction ->
-                            onAction(
-                                if (direction == SwipeDirection.RIGHT) Action.Keep else Action.Delete,
-                            )
-                        },
+                        locked = state.albumPicker != null,
+                        onLongPress = onOpenAlbumPicker,
+                        onSwiped = onAction,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(top = 4.dp, bottom = 32.dp),
@@ -161,8 +180,9 @@ fun SwipeScreen(
             ActionButtons(
                 hasCard = state.cards.isNotEmpty(),
                 canUndo = state.canUndo,
-                onDelete = { commands.tryEmit(SwipeDirection.LEFT) },
-                onKeep = { commands.tryEmit(SwipeDirection.RIGHT) },
+                onDelete = { commands.tryEmit(Action.Delete) },
+                onKeep = { commands.tryEmit(Action.Keep) },
+                onAlbum = onOpenAlbumPicker,
                 onUndo = onUndo,
             )
             Spacer(Modifier.height(12.dp))
@@ -196,7 +216,7 @@ private fun TopBar(state: SwipeUiState, onOpenSettings: () -> Unit) {
     }
 }
 
-/** Shows how many photos are waiting to be deleted. It becomes the "Review" button in a later step. */
+/** Shows how many photos are waiting to be deleted or moved. It becomes the "Review" button in a later step. */
 @Composable
 private fun PendingBadge(count: Int) {
     Row(
@@ -207,14 +227,14 @@ private fun PendingBadge(count: Int) {
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .semantics(mergeDescendants = true) {
-                contentDescription = "Marked to delete: $count"
+                contentDescription = "Waiting for review: $count"
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Filled.Delete,
+            Icons.Filled.PendingActions,
             contentDescription = null,
-            tint = if (count > 0) DeleteRed else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (count > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(4.dp))
@@ -228,6 +248,7 @@ private fun ActionButtons(
     canUndo: Boolean,
     onDelete: () -> Unit,
     onKeep: () -> Unit,
+    onAlbum: () -> Unit,
     onUndo: () -> Unit,
 ) {
     Row(
@@ -252,6 +273,17 @@ private fun ActionButtons(
             modifier = Modifier.size(52.dp),
         ) {
             Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
+        }
+        FilledIconButton(
+            onClick = onAlbum,
+            enabled = hasCard,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = AlbumBlue,
+                contentColor = Color.White,
+            ),
+            modifier = Modifier.size(52.dp),
+        ) {
+            Icon(Icons.Filled.Folder, contentDescription = "Move to album")
         }
         FilledIconButton(
             onClick = onKeep,
@@ -285,11 +317,12 @@ private fun AllDone(state: SwipeUiState) {
         Spacer(Modifier.height(8.dp))
         StatLine("Kept", formatCount(state.session.kept))
         StatLine("Marked to delete", formatCount(state.session.toDelete))
+        StatLine("Marked to move", formatCount(state.session.moved))
         StatLine("Space to free", formatSize(context, state.session.bytesToFree))
         if (state.pendingCount > 0) {
             Spacer(Modifier.height(20.dp))
             Text(
-                text = "${formatCount(state.pendingCount)} photos are waiting to be deleted. " +
+                text = "${formatCount(state.pendingCount)} photos are waiting to be deleted or moved. " +
                     "They are still on your phone: the Review & apply screen comes in a later step.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

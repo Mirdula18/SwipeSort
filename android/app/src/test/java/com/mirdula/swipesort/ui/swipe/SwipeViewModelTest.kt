@@ -1,12 +1,16 @@
 package com.mirdula.swipesort.ui.swipe
 
+import com.mirdula.swipesort.data.db.CreatedAlbum
+import com.mirdula.swipesort.data.db.CreatedAlbumDao
 import com.mirdula.swipesort.data.db.PendingAction
 import com.mirdula.swipesort.data.db.PendingDao
 import com.mirdula.swipesort.data.db.ReviewedDao
 import com.mirdula.swipesort.data.db.ReviewedItem
 import com.mirdula.swipesort.data.media.MediaItem
 import com.mirdula.swipesort.data.media.MediaSource
+import com.mirdula.swipesort.data.prefs.RecentAlbums
 import com.mirdula.swipesort.domain.Action
+import com.mirdula.swipesort.domain.Album
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -40,7 +44,11 @@ class SwipeViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun newViewModel() = SwipeViewModel(gallery, reviewed, pending, now = { 1_000L })
+    private val created = FakeCreatedAlbumDao()
+    private val recents = FakeRecentAlbums()
+
+    private fun newViewModel() =
+        SwipeViewModel(gallery, reviewed, pending, created, recents, now = { 1_000L })
 
     private fun SwipeViewModel.topId(): Long? = state.value.cards.firstOrNull()?.id
 
@@ -172,6 +180,83 @@ class SwipeViewModelTest {
     }
 
     @Test
+    fun `moving to an album only queues the move and can be undone`() {
+        gallery.photos(3)
+        val vm = newViewModel()
+        vm.openAlbumPicker()
+        assertEquals(1L, vm.state.value.albumPicker?.item?.id)
+
+        vm.act(Action.Move("Trips", "Pictures/Trips/"))
+
+        val row = pending.rows.single()
+        assertEquals(1L, row.mediaId)
+        assertEquals("MOVE", row.action)
+        assertEquals("Trips", row.targetAlbumName)
+        assertEquals("Pictures/Trips/", row.targetRelativePath)
+        assertNull(vm.state.value.albumPicker)
+        assertEquals(2L, vm.topId())
+        assertEquals(1, vm.state.value.pendingCount)
+        assertEquals(1, vm.state.value.session.moved)
+        assertEquals(listOf("Pictures/Trips/"), recents.paths)
+
+        vm.undo()
+        assertTrue(pending.rows.isEmpty())
+        assertEquals(1L, vm.topId())
+        assertEquals(0, vm.state.value.session.moved)
+    }
+
+    @Test
+    fun `album picker lists device and created albums alphabetically with recent ones`() {
+        gallery.photos(3) // all in "Camera"
+        created.rows += CreatedAlbum("Trips", 1L)
+        created.rows += CreatedAlbum("camera", 2L) // same name as a real album: not listed twice
+        recents.paths += listOf("Pictures/Trips/", "Pictures/Gone/")
+        val vm = newViewModel()
+
+        vm.openAlbumPicker()
+
+        val picker = vm.state.value.albumPicker!!
+        assertFalse(picker.loading)
+        assertEquals(listOf("Camera", "Trips"), picker.albums.map { it.name })
+        assertEquals(3, picker.albums[0].count)
+        assertEquals(1L, picker.albums[0].cover?.id)
+        assertEquals("Pictures/Trips/", picker.albums[1].relativePath)
+        // Recent albums that no longer exist are left out.
+        assertEquals(listOf("Trips"), picker.recent.map { it.name })
+
+        vm.dismissAlbumPicker()
+        assertNull(vm.state.value.albumPicker)
+        assertTrue(pending.rows.isEmpty())
+    }
+
+    @Test
+    fun `new album name reuses an existing album or remembers a new one`() {
+        gallery.photos(2)
+        val vm = newViewModel()
+        vm.openAlbumPicker()
+
+        // Same name as an existing album (any letter case): use that album, create nothing.
+        val existing = vm.albumForNewName("  camera ")
+        assertEquals("DCIM/Camera/", existing?.relativePath)
+        assertTrue(created.rows.isEmpty())
+
+        val fresh = vm.albumForNewName(" Trips 2026 ")
+        assertEquals("Trips 2026", fresh?.name)
+        assertEquals("Pictures/Trips 2026/", fresh?.relativePath)
+        assertEquals(listOf("Trips 2026"), created.rows.map { it.name })
+
+        assertNull(vm.albumForNewName("bad/name"))
+        assertNull(vm.albumForNewName("   "))
+    }
+
+    @Test
+    fun `recent albums keep the last three, newest first, without duplicates`() {
+        var list = emptyList<String>()
+        for (path in listOf("a/", "b/", "c/", "a/", "d/")) list = RecentAlbums.updated(list, path)
+        assertEquals(listOf("d/", "a/", "c/"), list)
+    }
+
+    @Test
     fun `gallery changes reload the stack without losing undo`() {
         gallery.photos(2)
         val vm = newViewModel()
@@ -231,12 +316,39 @@ private class FakeGallery(
         changed.tryEmit(Unit)
     }
 
+    override suspend fun loadAlbums(): List<Album> =
+        all.groupBy { it.relativePath }.map { (path, items) ->
+            Album(items.first().bucketName, path, items.first(), items.size)
+        }
+
     override suspend fun loadUnreviewed(): List<MediaItem> {
         val hidden = reviewed.ids.toSet() + pending.rows.map { it.mediaId }
         return all.filter { it.id !in hidden }
     }
 
     override fun changes(): Flow<Unit> = changed
+}
+
+private class FakeCreatedAlbumDao : CreatedAlbumDao {
+    val rows = mutableListOf<CreatedAlbum>()
+
+    override suspend fun all(): List<CreatedAlbum> = rows.sortedBy { it.name }
+    override suspend fun insert(album: CreatedAlbum) {
+        if (rows.none { it.name == album.name }) rows.add(album)
+    }
+
+    override suspend fun delete(name: String) {
+        rows.removeAll { it.name == name }
+    }
+}
+
+private class FakeRecentAlbums : RecentAlbums {
+    var paths = listOf<String>()
+
+    override suspend fun recentAlbumPaths(): List<String> = paths
+    override suspend fun addRecentAlbumPath(relativePath: String) {
+        paths = RecentAlbums.updated(paths, relativePath)
+    }
 }
 
 private class FakeReviewedDao : ReviewedDao {
