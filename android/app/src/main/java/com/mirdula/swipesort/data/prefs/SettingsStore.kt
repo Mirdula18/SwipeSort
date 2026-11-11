@@ -47,6 +47,14 @@ class SettingsStore(private val context: Context) : RecentAlbums {
         context.dataStore.edit { it[HAPTICS] = enabled }
     }
 
+    /** False (default) = move to the system trash. True = delete permanently. Switch arrives in M5. */
+    val deletePermanently: Flow<Boolean> =
+        context.dataStore.data.map { it[DELETE_PERMANENTLY] ?: false }
+
+    suspend fun setDeletePermanently(enabled: Boolean) {
+        context.dataStore.edit { it[DELETE_PERMANENTLY] = enabled }
+    }
+
     override suspend fun recentAlbumPaths(): List<String> =
         decode(context.dataStore.data.first()[RECENT_ALBUMS])
 
@@ -63,6 +71,7 @@ class SettingsStore(private val context: Context) : RecentAlbums {
     private companion object {
         val PERMISSION_ASKED = booleanPreferencesKey("permission_asked")
         val HAPTICS = booleanPreferencesKey("haptics")
+        val DELETE_PERMANENTLY = booleanPreferencesKey("delete_permanently")
         val RECENT_ALBUMS = stringPreferencesKey("recent_albums")
     }
 }

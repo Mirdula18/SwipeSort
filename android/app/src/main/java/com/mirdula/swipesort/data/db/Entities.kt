@@ -22,6 +22,16 @@ data class PendingAction(
     val queuedAt: Long,
 )
 
+/** A photo SwipeSort moved to the Android system trash (kept ~30 days by Android). Used by the Restore screen. */
+@Entity(tableName = "trashed")
+data class TrashedItem(
+    @PrimaryKey val mediaId: Long,
+    val isVideo: Boolean,
+    val name: String,
+    val sizeBytes: Long,
+    val trashedAt: Long,
+)
+
 /** An album name the user created that has no photos in it yet (Android has no empty gallery folders). */
 @Entity(tableName = "created_album")
 data class CreatedAlbum(

@@ -286,7 +286,7 @@ class SwipeViewModelTest {
     }
 }
 
-private fun photo(id: Long) = MediaItem(
+internal fun photo(id: Long) = MediaItem(
     id = id,
     isVideo = false,
     name = "IMG_$id.jpg",
@@ -301,9 +301,9 @@ private fun photo(id: Long) = MediaItem(
     relativePath = "DCIM/Camera/",
 )
 
-private class FakeGallery(
-    private val reviewed: FakeReviewedDao,
-    private val pending: FakePendingDao,
+internal class FakeGallery(
+    private val reviewed: FakeReviewedDao = FakeReviewedDao(),
+    private val pending: FakePendingDao = FakePendingDao(),
 ) : MediaSource {
     private var all: List<MediaItem> = emptyList()
     private val changed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -321,6 +321,18 @@ private class FakeGallery(
             Album(items.first().bucketName, path, items.first(), items.size)
         }
 
+    /** Simulates photos disappearing from the phone (trashed, deleted elsewhere). */
+    fun remove(ids: Collection<Long>) {
+        all = all.filter { it.id !in ids }
+    }
+
+    var trashed: Set<Long> = emptySet()
+
+    override suspend fun itemsById(ids: Collection<Long>): Map<Long, MediaItem> =
+        all.filter { it.id in ids }.associateBy { it.id }
+
+    override suspend fun trashedIds(): Set<Long> = trashed
+
     override suspend fun loadUnreviewed(): List<MediaItem> {
         val hidden = reviewed.ids.toSet() + pending.rows.map { it.mediaId }
         return all.filter { it.id !in hidden }
@@ -329,7 +341,7 @@ private class FakeGallery(
     override fun changes(): Flow<Unit> = changed
 }
 
-private class FakeCreatedAlbumDao : CreatedAlbumDao {
+internal class FakeCreatedAlbumDao : CreatedAlbumDao {
     val rows = mutableListOf<CreatedAlbum>()
 
     override suspend fun all(): List<CreatedAlbum> = rows.sortedBy { it.name }
@@ -342,7 +354,7 @@ private class FakeCreatedAlbumDao : CreatedAlbumDao {
     }
 }
 
-private class FakeRecentAlbums : RecentAlbums {
+internal class FakeRecentAlbums : RecentAlbums {
     var paths = listOf<String>()
 
     override suspend fun recentAlbumPaths(): List<String> = paths
@@ -351,7 +363,7 @@ private class FakeRecentAlbums : RecentAlbums {
     }
 }
 
-private class FakeReviewedDao : ReviewedDao {
+internal class FakeReviewedDao : ReviewedDao {
     val ids = mutableListOf<Long>()
 
     override suspend fun allIds(): List<Long> = ids.toList()
@@ -374,7 +386,7 @@ private class FakeReviewedDao : ReviewedDao {
     }
 }
 
-private class FakePendingDao : PendingDao {
+internal class FakePendingDao : PendingDao {
     val rows = mutableListOf<PendingAction>()
 
     override suspend fun allIds(): List<Long> = rows.map { it.mediaId }

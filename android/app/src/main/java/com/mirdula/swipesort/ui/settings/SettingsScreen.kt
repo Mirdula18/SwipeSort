@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     onBack: () -> Unit,
     onResetReviewed: suspend () -> Unit,
+    onOpenTrash: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -91,6 +92,14 @@ fun SettingsScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
         ) {
+            SettingsItem(
+                title = "Trash (restore)",
+                subtitle = "Photos you deleted with SwipeSort in the last 30 days. " +
+                    "You can bring them back from here.",
+                enabled = true,
+                onClick = onOpenTrash,
+            )
+            HorizontalDivider()
             SettingsItem(
                 title = "Reset reviewed photos",
                 subtitle = if (resetDone) {

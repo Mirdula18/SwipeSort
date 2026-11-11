@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PendingActions
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -81,6 +82,7 @@ fun SwipeScreen(
     onDismissAlbumPicker: () -> Unit,
     albumForNewName: (String) -> Album?,
     onChangeAccess: () -> Unit,
+    onOpenReview: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -134,6 +136,7 @@ fun SwipeScreen(
             TopBar(
                 state = state,
                 onOpenSettings = onOpenSettings,
+                onOpenReview = onOpenReview,
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -173,7 +176,7 @@ fun SwipeScreen(
 
                     state.emptyGallery -> EmptyGallery()
 
-                    else -> AllDone(state)
+                    else -> AllDone(state, onOpenReview)
                 }
             }
 
@@ -191,7 +194,7 @@ fun SwipeScreen(
 }
 
 @Composable
-private fun TopBar(state: SwipeUiState, onOpenSettings: () -> Unit) {
+private fun TopBar(state: SwipeUiState, onOpenSettings: () -> Unit, onOpenReview: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Row(
             modifier = Modifier
@@ -211,23 +214,26 @@ private fun TopBar(state: SwipeUiState, onOpenSettings: () -> Unit) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),
             )
-            PendingBadge(state.pendingCount)
+            PendingBadge(state.pendingCount, onOpenReview)
         }
     }
 }
 
-/** Shows how many photos are waiting to be deleted or moved. It becomes the "Review" button in a later step. */
+/** "Review N": how many photos are waiting to be deleted or moved. Opens the Review screen. */
 @Composable
-private fun PendingBadge(count: Int) {
+private fun PendingBadge(count: Int, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .padding(end = 12.dp)
-            .heightIn(min = 32.dp)
+            .heightIn(min = 48.dp)
+            .clip(CircleShape)
+            .clickable(onClickLabel = "Open review", onClick = onClick)
+            .padding(vertical = 8.dp)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .semantics(mergeDescendants = true) {
-                contentDescription = "Waiting for review: $count"
+                contentDescription = "Review, $count waiting"
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -238,7 +244,7 @@ private fun PendingBadge(count: Int) {
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(4.dp))
-        Text(text = formatCount(count), style = MaterialTheme.typography.labelLarge)
+        Text(text = "Review ${formatCount(count)}", style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -300,7 +306,7 @@ private fun ActionButtons(
 }
 
 @Composable
-private fun AllDone(state: SwipeUiState) {
+private fun AllDone(state: SwipeUiState, onOpenReview: () -> Unit) {
     val context = LocalContext.current
     Column(
         modifier = Modifier.padding(24.dp),
@@ -323,11 +329,15 @@ private fun AllDone(state: SwipeUiState) {
             Spacer(Modifier.height(20.dp))
             Text(
                 text = "${formatCount(state.pendingCount)} photos are waiting to be deleted or moved. " +
-                    "They are still on your phone: the Review & apply screen comes in a later step.",
+                    "They are still on your phone until you apply.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onOpenReview, modifier = Modifier.heightIn(min = 52.dp)) {
+                Text("Review & apply")
+            }
         }
     }
 }

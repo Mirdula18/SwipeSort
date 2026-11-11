@@ -11,6 +11,12 @@ interface MediaSource {
     /** The albums (folders) that currently contain photos or videos, with count and newest item. */
     suspend fun loadAlbums(): List<Album>
 
+    /** Looks up photos by id (ids that no longer exist are simply missing from the result). */
+    suspend fun itemsById(ids: Collection<Long>): Map<Long, MediaItem>
+
+    /** Ids of everything currently in the Android system trash that the app can see. */
+    suspend fun trashedIds(): Set<Long>
+
     /** Emits when the gallery changes outside the app. */
     fun changes(): Flow<Unit>
 }

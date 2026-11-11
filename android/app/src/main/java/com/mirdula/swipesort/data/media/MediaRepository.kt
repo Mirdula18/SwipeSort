@@ -3,6 +3,7 @@ package com.mirdula.swipesort.data.media
 import android.content.Context
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -66,6 +67,29 @@ class MediaRepository(
                 count = counts[path] ?: 0,
             )
         }
+    }
+
+    override suspend fun itemsById(ids: Collection<Long>): Map<Long, MediaItem> =
+        withContext(Dispatchers.IO) {
+            if (ids.isEmpty()) return@withContext emptyMap()
+            val wanted = ids.toHashSet()
+            val all = queryAll().also { lastAll = it }
+            all.filter { it.id in wanted }.associateBy { it.id }
+        }
+
+    override suspend fun trashedIds(): Set<Long> = withContext(Dispatchers.IO) {
+        val ids = HashSet<Long>()
+        try {
+            val args = Bundle().apply {
+                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+            }
+            resolver.query(filesUri, arrayOf(MediaStore.Files.FileColumns._ID), args, null)?.use { c ->
+                while (c.moveToNext()) ids += c.getLong(0)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not list the system trash", e)
+        }
+        ids
     }
 
     private fun queryAll(): List<MediaItem> {

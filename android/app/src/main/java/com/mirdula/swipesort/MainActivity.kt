@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -31,10 +32,15 @@ import com.mirdula.swipesort.di.AppContainer
 import com.mirdula.swipesort.ui.permission.MediaAccess
 import com.mirdula.swipesort.ui.permission.MediaPermissions
 import com.mirdula.swipesort.ui.permission.PermissionScreen
+import com.mirdula.swipesort.ui.review.ReviewScreen
+import com.mirdula.swipesort.ui.review.ReviewViewModel
 import com.mirdula.swipesort.ui.settings.SettingsScreen
 import com.mirdula.swipesort.ui.swipe.SwipeScreen
 import com.mirdula.swipesort.ui.swipe.SwipeViewModel
 import com.mirdula.swipesort.ui.theme.SwipeSortTheme
+import com.mirdula.swipesort.ui.trash.TrashScreen
+import com.mirdula.swipesort.ui.trash.TrashViewModel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -53,6 +59,8 @@ class MainActivity : ComponentActivity() {
 private object Routes {
     const val SWIPE = "swipe"
     const val SETTINGS = "settings"
+    const val REVIEW = "review"
+    const val TRASH = "trash"
 }
 
 @Composable
@@ -133,6 +141,7 @@ private fun SwipeSortRoot(container: AppContainer) {
                 onDismissAlbumPicker = viewModel::dismissAlbumPicker,
                 albumForNewName = viewModel::albumForNewName,
                 onChangeAccess = requestAccess,
+                onOpenReview = { navController.navigate(Routes.REVIEW) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
         }
@@ -140,6 +149,60 @@ private fun SwipeSortRoot(container: AppContainer) {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
                 onResetReviewed = { container.database.reviewedDao().clear() },
+                onOpenTrash = { navController.navigate(Routes.TRASH) },
+            )
+        }
+        composable(Routes.REVIEW) {
+            val viewModel: ReviewViewModel = viewModel(
+                factory = viewModelFactory {
+                    initializer {
+                        ReviewViewModel(
+                            source = container.mediaRepository,
+                            pendingDao = container.database.pendingDao(),
+                            trashedDao = container.database.trashedDao(),
+                            createdAlbumDao = container.database.createdAlbumDao(),
+                            mover = container.mediaActions,
+                            deletePermanently = { container.settingsStore.deletePermanently.first() },
+                        )
+                    }
+                },
+            )
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            // While Apply is running, the system Back button must not leave the screen.
+            BackHandler(enabled = state.applying) {}
+            ReviewScreen(
+                state = state,
+                actions = container.mediaActions,
+                onUnmark = viewModel::unmark,
+                onApply = viewModel::apply,
+                onClaimConfirm = viewModel::claimConfirm,
+                onConfirmResult = viewModel::onConfirmResult,
+                onDismissResult = viewModel::dismissResult,
+                onOpenTrash = { navController.navigate(Routes.TRASH) },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(Routes.TRASH) {
+            val viewModel: TrashViewModel = viewModel(
+                factory = viewModelFactory {
+                    initializer {
+                        TrashViewModel(
+                            source = container.mediaRepository,
+                            trashedDao = container.database.trashedDao(),
+                        )
+                    }
+                },
+            )
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            TrashScreen(
+                state = state,
+                actions = container.mediaActions,
+                onRestore = viewModel::restore,
+                onRestoreAll = viewModel::restoreAll,
+                onClaimConfirm = viewModel::claimConfirm,
+                onConfirmResult = viewModel::onConfirmResult,
+                onMessageShown = viewModel::messageShown,
+                onBack = { navController.popBackStack() },
             )
         }
     }

@@ -45,7 +45,7 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
   - [x] Settings: "Reset reviewed photos" with confirmation (brought forward from M5 to make testing easy)
   - [x] 10 unit tests for queue/undo (`SwipeViewModelTest`) pass; lint 0 errors
   - [x] Owner tested on the phone ("good")
-- [ ] **M3 — Touch-and-hold album picker** (built and installed 2026-11-11; waiting for the owner's phone test)
+- [x] **M3 — Touch-and-hold album picker** (done 2026-11-11, owner said "next")
   - [x] Touch and hold 0.45 s opens the picker (haptic, card lifts); a drag cancels the hold, and no drag can start while the picker is open
   - [x] Album sheet: search, "+ New album", Recent chips (last 3), all albums alphabetical with cover, folder path and count; current album shown but disabled
   - [x] New album: name rules from the spec; an existing name is reused; new names remembered in Room (`created_album`); new albums go to `Pictures/<name>/`
@@ -53,8 +53,17 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
   - [x] Blue album button in the bottom row; top-right badge now counts deletes + moves
   - [x] Unit tests: 14 queue/undo/album tests + 5 album-name tests pass; lint 0 errors
   - [x] Checked on the A55 by Claude: hold opens the picker with the phone's albums, Back closes it, nothing queued
-  - [ ] Owner tested on the phone
-- [ ] **M4 — Review & apply + Trash/restore**
+  - [x] Owner tested on the phone
+- [ ] **M4 — Review & apply + Trash/restore** (built and installed 2026-11-11; waiting for the owner's phone test)
+  - [x] Review screen: Delete / Move tabs, thumbnails, "Frees ≈ …", tap to un-mark, moves grouped by album
+  - [x] Apply: moves first (`createWriteRequest` then RELATIVE_PATH update, with DCIM/ and Movies/ fallbacks), then deletes (`createTrashRequest`, or `createDeleteRequest` in permanent mode); max 500 photos per Android dialog
+  - [x] Cancel in Android's dialog = nothing changes, queue stays; result dialog "Deleted · Moved · Freed" with failed items listed
+  - [x] Trash screen (Settings -> Trash): items from the last 30 days, Restore / Restore all via `createTrashRequest(false)`
+  - [x] Room database v2 (new `trashed` table) with a migration, so the existing queue survived the update
+  - [x] "Review N" button in the top bar and "Review & apply" on the All-caught-up screen
+  - [x] Unit tests: 11 new (apply order, cancel, failed move, permanent mode, 500-chunks, trash/restore); 31 total pass; lint 0 errors
+  - [x] Checked on the A55 by Claude: app opens after the database update, Review shows the owner's queue (51 deletes, 7 moves) with thumbnails. Apply was NOT pressed by Claude.
+  - [ ] Owner tested moving, deleting and restoring with throwaway photos
 - [ ] **M5 — Filters, viewer, settings, polish**
 - [ ] **M6 — Shareable APK (internal only)**
 
@@ -70,7 +79,8 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
 - The first build after adding libraries is slow (10–15 min of downloads) and once stalled; `.\gradlew.bat --stop` then building again fixed it.
 - `android:allowBackup` is off and the wizard's backup-rule files were removed: stored photo IDs only make sense on the phone they came from.
 - Seeded test photos all show today's date: MediaStore ignores the DATE_TAKEN we set because the JPEGs have no EXIF date. Fix before the date filter in M5 (write EXIF with the platform `android.media.ExifInterface`; no new library needed).
-- Still to come: tap -> viewer (M5), Review button (M4; the top-right badge only shows the pending count for now).
+- Still to come (M5): tap -> viewer, filters, full Settings (haptics switch, delete-mode switch — the stored setting `deletePermanently` already exists and defaults to trash, Media management shortcut, all-time stats).
+- Lint shows 2 "missing monochrome icon" notes for the new logo; harmless.
 - The owner's phone has two different folders both named "Collage" (DCIM/Collage and Pictures/Collage); the picker shows the folder path under each name so they can be told apart. M4 must move by `targetRelativePath`, not by name.
 - v2 idea (not building now): duplicate / similar-photo detection.
 
@@ -82,4 +92,6 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
 - 2026-11-11 — M1 built, installed on the A55 and committed. Welcome screen and system permission popup confirmed by screenshot. Waiting for the owner's test results.
 - 2026-11-11 — M2 built, installed and committed. Waiting for the owner's test results.
 - 2026-11-11 — M3 built, installed and committed. Waiting for the owner's test results.
+- 2026-11-11 — App icon replaced with the owner's logo (`logo/Swipe, Sort, Save Photos.png`): scaled to 70% on a matching dark gradient so it fits Android's adaptive-icon safe zone; saved as `mipmap-xxxhdpi/ic_launcher_foreground.png`. No monochrome (themed) icon.
+- 2026-11-11 — M4 built, installed and committed. Waiting for the owner's throwaway-photo test.
 - Note: plain `java` in PowerShell finds an older Oracle Java 17 first. That is harmless — Gradle uses JAVA_HOME (Android Studio's Java 21).
