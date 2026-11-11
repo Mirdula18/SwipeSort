@@ -33,7 +33,7 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
   - [x] Debug-only "Seed 40 test photos" in Settings (`src/debug`, empty twin in `src/release`)
   - [x] `assembleDebug`, `lintDebug` (0 errors), `testDebugUnitTest` pass; `installDebug` on the A55 OK
   - [x] Owner tested on the phone (photo count + seeding confirmed)
-- [ ] **M2 — Swipe stack, keep/delete queue, undo** (built and installed 2026-11-11; waiting for the owner's phone test)
+- [x] **M2 — Swipe stack, keep/delete queue, undo** (done 2026-11-11, owner confirmed)
   - [x] Card stack: top card + 2 peeking, drag with rotation (max 12°), KEEP/DELETE stamps, 30% threshold or fling (1000 dp/s), spring-back
   - [x] Haptics: light tick at the threshold, stronger one on commit (follows the stored haptics setting)
   - [x] Bottom buttons: delete, undo, keep (album button comes with M3)
@@ -44,7 +44,7 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
   - [x] At launch (full access only): forgets kept/queued photos that no longer exist
   - [x] Settings: "Reset reviewed photos" with confirmation (brought forward from M5 to make testing easy)
   - [x] 10 unit tests for queue/undo (`SwipeViewModelTest`) pass; lint 0 errors
-  - [ ] Owner tested on the phone
+  - [x] Owner tested on the phone ("good")
 - [ ] **M3 — Touch-and-hold album picker**
 - [ ] **M4 — Review & apply + Trash/restore**
 - [ ] **M5 — Filters, viewer, settings, polish**
