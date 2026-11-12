@@ -64,7 +64,7 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
   - [x] Unit tests: 11 new (apply order, cancel, failed move, permanent mode, 500-chunks, trash/restore); 31 total pass; lint 0 errors
   - [x] Checked on the A55 by Claude: app opens after the database update, Review shows the owner's queue (51 deletes, 7 moves) with thumbnails. Apply was NOT pressed by Claude.
   - [ ] Owner tested moving, deleting and restoring with throwaway photos
-- [ ] **M5 — Filters, viewer, settings, polish** (built and installed 2026-11-11; waiting for the owner's acceptance pass)
+- [ ] **M5 — Filters, viewer, settings, polish** (built 2026-11-11; owner said "next" on 2026-11-12 without reporting acceptance results)
   - [x] Filter sheet (tune icon): Show (both/photos/videos), Order (newest/oldest/random/largest), Date, From album; applied immediately; "Clear all"
   - [x] **Timeline** (calendar icon; owner's request): every month that still has photos, newest first, with photo/video counts, size and up to 8 preview thumbnails; year chips jump to a year; tap a month to clean only that month; "All dates" clears it. The chosen month is shown under "N left".
   - [x] "<Month> is done" screen with "Pick another month" when a filter runs empty
@@ -75,7 +75,15 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
   - [x] Unit tests: 42 total pass (9 new filter/timeline tests, 2 new stack-filter tests); lint 0 errors
   - [x] Checked on the A55 by Claude: timeline (40 months), filter sheet, viewer and settings open without crashes
   - [ ] Acceptance checklist (02_PRODUCT_SPEC.md §12) gone through with the owner
-- [ ] **M6 — Shareable APK (internal only)**
+- [ ] **M6 — Shareable APK (internal only)** (built and installed 2026-11-12; waiting for the owner's check of the release app)
+  - [x] Keystore created by the owner with `tools\make-keystore.ps1` -> `C:\dev\keys\swipesort.jks` (alias `swipesort`); settings in `android\keystore.properties` (git-ignored)
+  - [x] Signing config reads `keystore.properties`; debug builds use the same key so debug and release install over each other
+  - [x] R8 minify + resource shrinking on for release (`isMinifyEnabled` / `isShrinkResources`): 4.5 MB vs 71 MB debug
+  - [x] `assembleRelease` -> `release\SwipeSort-1.0.apk` (versionCode 1, versionName 1.0; git-ignored)
+  - [x] Installed on the A55 keeping the app's data (backed up with run-as, reinstalled with the new key, restored, then release installed over it). Photo permission re-granted with adb. Log shows the gallery loading with the 92 kept/queued photos still hidden and no crashes.
+  - [x] Sharing and key-backup instructions: `docs/05_SHARING.md`
+  - [ ] Owner confirmed the key backup
+  - [ ] Owner tried the release app's screens (Claude could not: the phone was in use, so only start-up and the log were checked)
 
 ## Notes
 
@@ -105,4 +113,7 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
 - 2026-11-11 — App icon replaced with the owner's logo (`logo/Swipe, Sort, Save Photos.png`): scaled to 70% on a matching dark gradient so it fits Android's adaptive-icon safe zone; saved as `mipmap-xxxhdpi/ic_launcher_foreground.png`. No monochrome (themed) icon.
 - 2026-11-11 — M4 built, installed and committed. Waiting for the owner's throwaway-photo test.
 - 2026-11-11 — M5 built, installed and committed. Waiting for the acceptance pass with the owner.
+- 2026-11-12 — Gradle's own files in `%USERPROFILE%\.gradle\wrapper\dists\gradle-9.4.1-bin` were corrupt (35 unreadable jars, `NoClassDefFoundError: org/apache/ivy/...`). Fix: stop the VS Code "Gradle for Java" helper (it locks the files), delete that folder, run `.\gradlew.bat --version` to re-download.
+- 2026-11-12 — `optimization { enable = true }` (the wizard's new R8 DSL) fails in AGP 9.2.1 without an experimental flag; the classic `isMinifyEnabled` is used instead.
+- 2026-11-12 — M6 release APK built, installed and committed.
 - Note: plain `java` in PowerShell finds an older Oracle Java 17 first. That is harmless — Gradle uses JAVA_HOME (Android Studio's Java 21).

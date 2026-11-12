@@ -83,7 +83,7 @@ if ($code -ne 0 -or -not (Test-Path $keyFile)) {
 
 $props = @(
     "# Created by tools\make-keystore.ps1. Git-ignored - never commit or share this file.",
-    "storeFile=" + ($keyFile -replace '\\', '/'),
+    ("storeFile=" + ($keyFile -replace '\\', '/')),
     "storePassword=$password",
     "keyAlias=$alias",
     "keyPassword=$password"
