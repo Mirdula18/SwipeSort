@@ -1,3 +1,13 @@
+import java.util.Properties
+
+// Signing details live in android/keystore.properties (git-ignored, created by tools\make-keystore.ps1).
+// Without that file the project still builds; the release APK is then simply unsigned.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val hasKeystore = keystoreProperties.getProperty("storeFile") != null
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -23,11 +33,32 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasKeystore) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            optimization {
-                enable = false
-            }
+            // R8: shrink and optimise the code and remove unused resources.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "src/main/keepRules/rules.keep",
+            )
+            if (hasKeystore) signingConfig = signingConfigs.getByName("release")
+        }
+        debug {
+            // Same signature as the shareable APK, so a debug build can be installed over it
+            // (and the other way round) without uninstalling and losing the app's data.
+            if (hasKeystore) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
