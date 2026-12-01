@@ -45,7 +45,13 @@ Repo on this Mac: `/Users/sathyasheela/mir projects/SwipeSort` (not the default 
   - [x] New album names remembered in `CreatedAlbum` until Apply; an existing name (any capitals) is reused
   - [x] Pick → sheet closes → card flies up → MOVE queued (album id or new name) → "Moved to <Album> · Undo"; blue 📁 button opens the same sheet
   - [x] 28 tests pass (album-name rules, recent albums, picker list, new-name reuse, move + undo); 0 warnings
-- [ ] **I4 — Review & apply**
+- [x] **I4 — Review & apply** (done 2026-12-01, owner checked in the Photos app with SwipeSortTest photos)
+  - [x] Review screen: Delete / Move tabs, 3-column grid, tap to un-mark, "Frees ≈ …" (+ "or more" when a size is unknown), moves grouped by album ("New album" marked)
+  - [x] Apply: in-app summary with the iCloud warning first; then album additions (creates new albums; never removes from an album), then ONE `PHAssetChangeRequest.deleteAssets` → iOS's own dialog
+  - [x] Cancel in iOS's dialog → deletes stay queued ("Partly done" / "Cancelled"); failed album additions listed and dropped; result "Deleted · Moved · Freed ≈"
+  - [x] Stats (all time) and a `DeletedLog`; Settings row explaining Photos → Recently Deleted (~30 days)
+  - [x] Test mode safety: Review only shows / touches SwipeSortTest photos; other queued photos stay untouched
+  - [x] 36 tests pass (8 new Review tests); tried for real in the Simulator (cancel + delete)
 - [ ] **I5 — Filters, timeline, viewer, settings, polish**
 - [ ] **I6 — Sharing (internal only)**
 
@@ -73,3 +79,4 @@ Repo on this Mac: `/Users/sathyasheela/mir projects/SwipeSort` (not the default 
 - 2026-12-01 — I1 built, tried in the Simulator, installed on the iPhone; owner said "next". Committed.
 - 2026-12-01 — I2 built, installed on the iPhone; owner said "next". Committed.
 - 2026-12-01 — I3 built, installed on the iPhone; owner said "next". Committed.
+- 2026-12-01 — I4 built and installed; owner checked albums and Recently Deleted in the Photos app and said "next". Committed.

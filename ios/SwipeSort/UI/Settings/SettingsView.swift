@@ -44,6 +44,18 @@ struct SettingsView: View {
             }
             #endif
 
+            Section("Deleted photos") {
+                Label {
+                    Text("Photos you delete with SwipeSort go to Photos → Albums → Recently Deleted. They stay there for about 30 days, and you can recover them there. If iCloud Photos is on, this applies on all your Apple devices.")
+                        .font(.callout)
+                        .foregroundStyle(Theme.secondaryText)
+                } icon: {
+                    Image(systemName: "trash")
+                        .foregroundStyle(Theme.accent)
+                }
+                .padding(.vertical, 4)
+            }
+
             Section("About") {
                 Text("SwipeSort \(Self.version)\n\nPrivacy: SwipeSort works fully offline. It has no network code, no ads and no analytics. Your photos never leave your phone.")
                     .font(.callout)

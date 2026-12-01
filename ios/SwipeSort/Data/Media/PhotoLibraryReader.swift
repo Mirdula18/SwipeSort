@@ -27,6 +27,21 @@ nonisolated enum PhotoLibraryReader {
         }.value
     }
 
+    /// The photos with these ids that still exist, by id.
+    static func items(_ ids: [String]) async -> [String: MediaItem] {
+        await Task.detached(priority: .userInitiated) {
+            var found: [String: MediaItem] = [:]
+            var start = 0
+            while start < ids.count {
+                let chunk = Array(ids[start..<min(start + 500, ids.count)])
+                PHAsset.fetchAssets(withLocalIdentifiers: chunk, options: nil)
+                    .enumerateObjects { asset, _, _ in found[asset.localIdentifier] = MediaItem(asset: asset) }
+                start += 500
+            }
+            return found
+        }.value
+    }
+
     /// Total number of photos and videos in the library (0 = nothing readable).
     static func libraryCount() -> Int {
         PHAsset.fetchAssets(with: mediaOptions()).count

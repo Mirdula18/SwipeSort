@@ -15,6 +15,13 @@ protocol MediaSource: AnyObject {
 
     /// Ids of the user albums the photo is already in.
     func albumIdsContaining(_ id: String) async -> Set<String>
+
+    /// Looks up photos by id (ids that no longer exist are simply missing from the result).
+    func itemsById(_ ids: [String]) async -> [String: MediaItem]
+
+    /// DEBUG Test mode: the only photo ids the app may touch (the SwipeSortTest album).
+    /// nil = no restriction (Test mode off, and always in Release builds).
+    func testModeAllowedIds() async -> Set<String>?
 }
 
 /// Reads the library through PhotoKit. Read-only: nothing here deletes or changes any photo.
@@ -44,6 +51,20 @@ final class MediaRepository: MediaSource {
 
     func albumIdsContaining(_ id: String) async -> Set<String> {
         await PhotoLibraryReader.albumIdsContaining(id)
+    }
+
+    func itemsById(_ ids: [String]) async -> [String: MediaItem] {
+        await PhotoLibraryReader.items(ids)
+    }
+
+    func testModeAllowedIds() async -> Set<String>? {
+        #if DEBUG
+        guard settings.testMode else { return nil }
+        let items = await PhotoLibraryReader.loadAll(onlyAlbumTitled: Self.testAlbumTitle)
+        return Set(items.map(\.id))
+        #else
+        return nil
+        #endif
     }
 
     /// Starts listening for library changes. Call only once photo access was granted

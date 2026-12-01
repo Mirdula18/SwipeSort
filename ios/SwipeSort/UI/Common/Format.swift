@@ -31,6 +31,11 @@ enum Format {
         countFormatter.string(from: NSNumber(value: count)) ?? String(count)
     }
 
+    /// "1 photo" / "1,284 photos"
+    static func photos(_ n: Int) -> String {
+        "\(count(n)) \(n == 1 ? "photo" : "photos")"
+    }
+
     /// "3.2 MB"
     static func size(_ bytes: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)

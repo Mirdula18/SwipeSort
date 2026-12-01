@@ -30,6 +30,39 @@ final class FakeLibrary: MediaSource {
     func loadAlbums() async -> [Album] { albums }
 
     func albumIdsContaining(_ id: String) async -> Set<String> { albumsOfPhoto[id] ?? [] }
+
+    func itemsById(_ ids: [String]) async -> [String: MediaItem] {
+        Dictionary(uniqueKeysWithValues: items.filter { ids.contains($0.id) }.map { ($0.id, $0) })
+    }
+
+    /// Test mode restriction (nil = none).
+    var allowedIds: Set<String>?
+    func testModeAllowedIds() async -> Set<String>? { allowedIds }
+}
+
+/// Records what would have been changed in the library.
+@MainActor
+final class FakeChanger: LibraryChanger {
+    var added: [(albumId: String?, albumName: String, ids: [String])] = []
+    var deleted: [[String]] = []
+    /// Album names for which adding fails.
+    var failingAlbums: Set<String> = []
+    var deleteOutcome: DeleteOutcome = .deleted
+    /// The order of calls: "add:<name>" / "delete".
+    var calls: [String] = []
+
+    func addToAlbum(albumId: String?, albumName: String, assetIds: [String]) async -> Bool {
+        calls.append("add:\(albumName)")
+        if failingAlbums.contains(albumName) { return false }
+        added.append((albumId, albumName, assetIds))
+        return true
+    }
+
+    func delete(assetIds: [String]) async -> DeleteOutcome {
+        calls.append("delete")
+        if deleteOutcome == .deleted { deleted.append(assetIds) }
+        return deleteOutcome
+    }
 }
 
 /// Photo n is n MB.

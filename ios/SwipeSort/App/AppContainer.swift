@@ -16,6 +16,7 @@ final class AppContainer {
     @ObservationIgnored let media: MediaRepository
     @ObservationIgnored let images: ImageLoader
     @ObservationIgnored let sizes: PhotoSizeReader
+    @ObservationIgnored let actions: MediaActions
 
     @ObservationIgnored private var pruned = false
 
@@ -37,6 +38,7 @@ final class AppContainer {
         media = MediaRepository(settings: settings)
         images = ImageLoader()
         sizes = PhotoSizeReader()
+        actions = MediaActions()
     }
 
     /// Once per launch, with full access only: forget kept/queued photos that no longer exist.

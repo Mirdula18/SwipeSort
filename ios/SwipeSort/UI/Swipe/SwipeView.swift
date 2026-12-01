@@ -12,6 +12,7 @@ struct SwipeView: View {
     @State private var command: CardCommand?
     /// The album chosen in the picker; the card flies up once the sheet has closed.
     @State private var pickedAlbum: Album?
+    @State private var showReview = false
 
     init(container: AppContainer, limited: Bool, accessVersion: Int) {
         self.container = container
@@ -97,6 +98,13 @@ struct SwipeView: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
+        .navigationDestination(isPresented: $showReview) {
+            ReviewView(container: container)
+        }
+        .onChange(of: showReview) { _, open in
+            // Back from Review: photos taken out of the queue return to the stack, counts change.
+            if !open { Task { await model.refresh() } }
+        }
         .toolbar { toolbar }
         // "N left" in the middle of the top bar.
         .navigationTitle(model.loading ? "" : "\(Format.count(model.remaining)) left")
@@ -137,7 +145,7 @@ struct SwipeView: View {
                 .multilineTextAlignment(.center)
                 .padding(24)
         } else {
-            AllDoneView(session: model.session, pendingCount: model.pendingCount)
+            AllDoneView(session: model.session, pendingCount: model.pendingCount) { showReview = true }
         }
     }
 
@@ -152,8 +160,8 @@ struct SwipeView: View {
             .accessibilityLabel("Settings")
         }
         ToolbarItem(placement: .topBarTrailing) {
-            NavigationLink {
-                ReviewPlaceholderView(pendingCount: model.pendingCount)
+            Button {
+                showReview = true
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "tray.full.fill")
@@ -268,6 +276,7 @@ private struct UndoToastView: View {
 private struct AllDoneView: View {
     let session: SessionStats
     let pendingCount: Int
+    let onReview: () -> Void
 
     var body: some View {
         ScrollView {
@@ -284,14 +293,12 @@ private struct AllDoneView: View {
                 StatLine(label: "Marked to move", value: Format.count(session.moved))
                 StatLine(label: "Space to free", value: "≈ " + Format.size(session.bytesToFree))
                 if pendingCount > 0 {
-                    Text("\(Format.count(pendingCount)) photos are waiting to be deleted or moved. They are still on your phone until you apply.")
+                    Text("\(Format.photos(pendingCount)) waiting to be deleted or moved. Nothing changes on your phone until you apply.")
                         .font(.callout)
                         .foregroundStyle(Theme.secondaryText)
                         .multilineTextAlignment(.center)
                         .padding(.top, 20)
-                    NavigationLink {
-                        ReviewPlaceholderView(pendingCount: pendingCount)
-                    } label: {
+                    Button(action: onReview) {
                         Text("Review & apply")
                             .font(.headline)
                             .foregroundStyle(.white)
@@ -322,18 +329,3 @@ private struct StatLine: View {
     }
 }
 
-/// Stand-in for the Review screen until milestone I4.
-struct ReviewPlaceholderView: View {
-    let pendingCount: Int
-
-    var body: some View {
-        Text("\(Format.count(pendingCount)) photos are waiting to be deleted or moved.\n\nThe Review & apply screen comes in milestone I4. Nothing has been deleted.")
-            .multilineTextAlignment(.center)
-            .foregroundStyle(Theme.secondaryText)
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.background.ignoresSafeArea())
-            .navigationTitle("Review")
-            .navigationBarTitleDisplayMode(.inline)
-    }
-}

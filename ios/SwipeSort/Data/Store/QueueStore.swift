@@ -85,6 +85,15 @@ final class QueueStore {
         save()
     }
 
+    // MARK: - Deleted log (stats only)
+
+    func logDeleted(_ ids: [String], sizes: [String: Int64], at date: Date) {
+        for id in ids {
+            context.insert(DeletedLog(assetId: id, sizeBytes: sizes[id], deletedAt: date))
+        }
+        save()
+    }
+
     // MARK: - New albums
 
     /// Album names the user created that don't exist in Photos yet (they are created at Apply time).

@@ -27,12 +27,29 @@ final class SettingsStore {
         didSet { defaults.set(recentAlbumKeys, forKey: Keys.recentAlbums) }
     }
 
+    /// All-time totals of what Apply really did.
+    private(set) var statsDeleted: Int
+    private(set) var statsMoved: Int
+    private(set) var statsFreedBytes: Int64
+
+    func addStats(deleted: Int, moved: Int, freedBytes: Int64) {
+        statsDeleted += deleted
+        statsMoved += moved
+        statsFreedBytes += freedBytes
+        defaults.set(statsDeleted, forKey: Keys.statsDeleted)
+        defaults.set(statsMoved, forKey: Keys.statsMoved)
+        defaults.set(statsFreedBytes, forKey: Keys.statsFreed)
+    }
+
     func addRecentAlbum(_ key: String) {
         recentAlbumKeys = RecentAlbums.updated(recentAlbumKeys, adding: key)
     }
 
     init(defaults: UserDefaults = .standard) {
         recentAlbumKeys = defaults.stringArray(forKey: Keys.recentAlbums) ?? []
+        statsDeleted = defaults.integer(forKey: Keys.statsDeleted)
+        statsMoved = defaults.integer(forKey: Keys.statsMoved)
+        statsFreedBytes = (defaults.object(forKey: Keys.statsFreed) as? NSNumber)?.int64Value ?? 0
         self.defaults = defaults
         haptics = defaults.object(forKey: Keys.haptics) as? Bool ?? true
         includeVideos = defaults.object(forKey: Keys.includeVideos) as? Bool ?? true
@@ -48,5 +65,8 @@ final class SettingsStore {
         static let includeVideos = "includeVideos"
         static let testMode = "debugTestMode"
         static let recentAlbums = "recentAlbums"
+        static let statsDeleted = "statsDeleted"
+        static let statsMoved = "statsMoved"
+        static let statsFreed = "statsFreed"
     }
 }
