@@ -77,7 +77,10 @@ Repo on this Mac: `/Users/sathyasheela/mir projects/SwipeSort` (not the default 
 | 11 | Videos show a frame + duration and play in the viewer | **pass** |
 | 12 | Smooth with a large library (no jank while swiping) | **pass** (owner's real library, swipe right + undo only; 50,000-item speed test) |
 | 13 | No network code; nothing leaves the phone | **pass** (code search + built app: no network APIs; works in Airplane Mode) |
-- [ ] **I6 — Sharing (internal only)**
+- [x] **I6 — Sharing (internal only)** (done 2026-12-01)
+  - [x] Owner is on the **free** Apple account → no sharing with friends possible; 7-day limit explained; weekly refresh (also over Wi‑Fi) written down in `docs/IOS_SHARING.md`, with what changes on the paid program
+  - [x] Release build checked: no seeding, no Test mode, no Test-mode text, no network APIs, only Apple frameworks, no extra entitlements, privacy manifest included; Release permission text without "test builds"
+  - [x] `CLAUDE.md` iOS section updated (status, account, code map, install commands); tagged `ios-v1.0`
 
 ## Decisions
 
@@ -105,3 +108,4 @@ Repo on this Mac: `/Users/sathyasheela/mir projects/SwipeSort` (not the default 
 - 2026-12-01 — I3 built, installed on the iPhone; owner said "next". Committed.
 - 2026-12-01 — I4 built and installed; owner checked albums and Recently Deleted in the Photos app and said "next". Committed.
 - 2026-12-01 — I5 built and installed; acceptance checklist 13/13 pass on the iPhone; owner said "next". Committed.
+- 2026-12-01 — I6 done on the free account: Release build checked, IOS_SHARING.md written, CLAUDE.md updated, tagged ios-v1.0.

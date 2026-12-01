@@ -28,6 +28,7 @@ struct ReviewView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
 
+            #if DEBUG
             if model.hiddenByTestMode > 0 {
                 Text("Test mode: \(model.hiddenByTestMode) queued photos outside SwipeSortTest are hidden and won't be touched.")
                     .font(.footnote)
@@ -35,6 +36,7 @@ struct ReviewView: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 4)
             }
+            #endif
 
             if model.loading {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)

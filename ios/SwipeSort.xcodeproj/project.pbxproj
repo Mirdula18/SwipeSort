@@ -371,7 +371,7 @@
 				INFOPLIST_FILE = "SwipeSort-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = SwipeSort;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "SwipeSort adds photos to albums you choose and, in test builds, creates sample photos.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "SwipeSort adds photos to albums you choose.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "SwipeSort shows your photos one at a time so you can keep, delete or file them. Nothing leaves your phone.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

@@ -95,6 +95,19 @@ A second version of the same app for **iPhone**, built on a **Mac** (Intel, macO
 - Project: `ios/SwipeSort.xcodeproj`, app target `SwipeSort`, tests `SwipeSortTests` (Swift Testing). Folder-synchronised groups: Swift files added under `ios/SwipeSort/` are built automatically.
 - Bundle ID `com.mirdula.swipesort`, iOS 17.0+, SwiftUI + SwiftData + PhotoKit. **Apple frameworks only, no CocoaPods, no third-party packages** without asking.
 - Test iPhone: iPhone 13 Pro Max, iOS 26.6.2. Closest Simulator: iPhone 17 Pro Max.
+- **Status: iOS v1.0 done** (milestones I0–I6 complete, git tag `ios-v1.0`; acceptance checklist 13/13 pass).
+- Apple account: **free Personal Team** (team `5YBF789YKS`). Installs expire after **7 days** → the owner presses Run in Xcode again (data is kept). No sharing with friends unless they join the paid program — see `docs/IOS_SHARING.md`.
+- `.xcodeproj` opens in VS Code by default on this Mac: open it with `open -a Xcode ios/SwipeSort.xcodeproj`.
+- DEBUG builds have "Seed 40 test photos" and "Test mode" (only the SwipeSortTest album) in Settings; Release builds contain neither (checked in I6). Keep Test mode ON when testing deletes/moves on the owner's phone.
+
+## Code map (iOS)
+
+- `App/` — `SwipeSortApp`, `RootView` (permission gate), `AppContainer` (manual DI, `appLog`).
+- `Data/Media/` — `PhotoLibraryReader` (PhotoKit reads, off main), `MediaRepository` (`MediaSource`), `ImageLoader` (local first, D4), `SizeReader` (`SizeIndex`, D2), `MediaActions` (the ONLY code that changes the library).
+- `Data/Store/` — SwiftData models + `QueueStore`; `Data/Prefs/SettingsStore` (UserDefaults).
+- `Domain/` — `Action`, `Album` (+ `AlbumNames`, `RecentAlbums`), `Filter` (+ `MediaFilter`, timeline).
+- `UI/` — `Swipe` (view, view model, `CardStack`, `SwipeCard`), `Album`, `Review`, `Filter`, `Timeline`, `Viewer`, `Settings`, `Permission`, `Common`, `Theme`. `Debug/SeedTestPhotos` is `#if DEBUG`.
+- `SwipeSortTests/` — Swift Testing; fakes in `TestSupport.swift` (fake library, sizes, library changer, in-memory store).
 
 ## iOS golden rules
 
@@ -112,6 +125,9 @@ cd "/Users/sathyasheela/mir projects/SwipeSort/ios"
 xcodebuild -scheme SwipeSort -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' -derivedDataPath build/DerivedData build
 xcodebuild -scheme SwipeSort -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' -derivedDataPath build/DerivedData test
 xcrun devicectl list devices
+# install on the owner's iPhone (Debug, automatic signing with the Personal Team):
+xcodebuild -scheme SwipeSort -configuration Debug -destination 'platform=iOS,name=iPhone' -derivedDataPath build/DerivedData -allowProvisioningUpdates build
+xcrun devicectl device install app --device <id from 'list devices'> build/DerivedData/Build/Products/Debug-iphoneos/SwipeSort.app
 ```
 
 End of every iOS milestone: build, tests, install on the iPhone, tell the owner exactly what to try, update `docs/IOS_PROGRESS.md`, `git add -A && git commit -m "I<n>: <summary>"`.
