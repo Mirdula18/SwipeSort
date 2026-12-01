@@ -72,3 +72,46 @@ adb logcat -s SwipeSort               # app logs
 - The behavior matches `docs/02_PRODUCT_SPEC.md`.
 - You told the owner exactly how to try it on the phone (which button, which gesture).
 - `docs/PROGRESS.md` is updated and the work is committed.
+
+---
+
+# SwipeSort for iPhone (iOS) — `ios/`
+
+A second version of the same app for **iPhone**, built on a **Mac** (Intel, macOS 26, zsh). The Android rules above about Windows/PowerShell/Gradle apply only to `android/`. **Never change `android/`** while working on iOS — read it only.
+
+## Read these first (iOS)
+
+1. `docs/02_PRODUCT_SPEC.md` + the Android code — the functional reference (the Android code wins when they disagree).
+2. `docs/IOS_PARITY.md` — what is the same / adapted / skipped on iOS, and the owner's decisions D1–D4.
+3. `docs/05_IOS_SPEC.md` — iOS architecture, PhotoKit, build commands.
+4. `docs/06_IOS_BUILD_PLAN.md` — milestones I0–I6, **one at a time**, wait for the owner's "next".
+5. `docs/IOS_PROGRESS.md` — update it at the end of every milestone.
+6. `ios/SHARED_CONSTANTS.md` — every number/colour shared with Android.
+
+## Facts
+
+- Repo on the Mac: `/Users/sathyasheela/mir projects/SwipeSort` — **the path has a space, always quote it**.
+- Xcode **26.6** at `/Applications/Xcode.app` (the App Store Xcode doesn't run on this Intel Mac). Simulator runtime iOS 26.5.
+- Project: `ios/SwipeSort.xcodeproj`, app target `SwipeSort`, tests `SwipeSortTests` (Swift Testing). Folder-synchronised groups: Swift files added under `ios/SwipeSort/` are built automatically.
+- Bundle ID `com.mirdula.swipesort`, iOS 17.0+, SwiftUI + SwiftData + PhotoKit. **Apple frameworks only, no CocoaPods, no third-party packages** without asking.
+- Test iPhone: iPhone 13 Pro Max, iOS 26.6.2. Closest Simulator: iPhone 17 Pro Max.
+
+## iOS golden rules
+
+1. Delete photos **only** with `PHAssetChangeRequest.deleteAssets` inside `PHPhotoLibrary.shared().performChanges` (iOS shows its own confirmation). Never `FileManager` or file paths on photos.
+2. Deletes and album changes are **queued** and applied in one batch from Review. A swipe never changes the library.
+3. "Move to album" = **add to album only** (decision D1). Nothing is ever removed from an album.
+4. Warn that with iCloud Photos on, deleting removes the photo from all devices; it stays in Recently Deleted ~30 days.
+5. **100% offline**: no networking code. Images load **local first**; only if a photo isn't on the phone may Photos download it from iCloud (decision D4).
+6. Build after every meaningful change and fix every error and warning you introduced.
+
+## Commands (from `ios/`)
+
+```bash
+cd "/Users/sathyasheela/mir projects/SwipeSort/ios"
+xcodebuild -scheme SwipeSort -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' -derivedDataPath build/DerivedData build
+xcodebuild -scheme SwipeSort -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' -derivedDataPath build/DerivedData test
+xcrun devicectl list devices
+```
+
+End of every iOS milestone: build, tests, install on the iPhone, tell the owner exactly what to try, update `docs/IOS_PROGRESS.md`, `git add -A && git commit -m "I<n>: <summary>"`.

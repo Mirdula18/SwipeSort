@@ -1,0 +1,52 @@
+# SwipeSort iOS — progress
+
+Updated at the end of every milestone. One milestone at a time; the next one starts only when the owner says "next". Plan: `06_IOS_BUILD_PLAN.md`.
+
+Repo on this Mac: `/Users/sathyasheela/mir projects/SwipeSort` (not the default `~/dev/SwipeSort`; the owner chose to keep it here. The folder name has a space, so commands quote the path.)
+
+## Milestones
+
+- [x] **I0 — Mac check, plan, empty project** (done 2026-12-01)
+  - [x] Step A: Mac checked (2026-12-01)
+    - macOS 26.5.2 on an **Intel** Mac (`x86_64`), 16 GB RAM, ~390 GB free
+    - App Store Xcode is "not compatible with your Mac" → installed **Xcode 26.6** (Universal .xip from developer.apple.com) into `/Applications/Xcode.app`
+    - `xcode-select` → Xcode, license accepted, first-launch done, iOS 26.5 Simulator runtime downloaded
+    - git 2.50.1, name/email already set (kept)
+    - Homebrew and CocoaPods not installed (not needed)
+  - [x] Step B: repo and Android code read; differences reported
+  - [x] Step C: `IOS_PARITY.md`, `05_IOS_SPEC.md`, `06_IOS_BUILD_PLAN.md`, this file, `ios/SHARED_CONSTANTS.md`
+  - [x] Owner reviewed the parity table and answered decisions D1–D4
+  - [x] Xcode project created in `ios/` — written by Claude instead of the wizard (owner's request): `SwipeSort.xcodeproj` (folder-synchronised groups), app + Swift Testing target, shared scheme
+  - [x] Build settings (iOS 17.0, `com.mirdula.swipesort`, iPhone portrait only, display name, 1.0 / 1), photo-library texts, `SwipeSort-Info.plist` (limited-access alert off), `PrivacyInfo.xcprivacy`, violet AccentColor, `.gitignore` / `.gitattributes`, `CLAUDE.md` iOS section
+  - [x] Empty app builds (0 errors, 0 warnings), 1 test passes, runs on the iPhone 17 Pro Max Simulator
+  - [x] Apple ID added in Xcode (Personal Team "Mirdula R"); iPhone 13 Pro Max paired, Developer Mode on
+  - [x] Empty app runs on the iPhone (owner trusted the developer certificate in VPN & Device Management)
+  - [x] First iOS commit
+- [ ] **I1 — Skeleton, permission, library loading**
+- [ ] **I2 — Swipe stack, keep/delete queue, undo**
+- [ ] **I3 — Touch-and-hold album picker**
+- [ ] **I4 — Review & apply**
+- [ ] **I5 — Filters, timeline, viewer, settings, polish**
+- [ ] **I6 — Sharing (internal only)**
+
+## Decisions
+
+| # | Decision | Answer |
+|---|---|---|
+| D1 | Move semantics | **add-only** (2026-12-01) |
+| D2 | Photo sizes | **a)** read the size, shown as "≈" (2026-12-01) |
+| D3 | Bundle ID | **`com.mirdula.swipesort`** (2026-12-01) |
+| D4 | iCloud-only photos | **yes, local first**: always use the copy on the phone; only when a photo isn't on the phone, let Photos download it from iCloud (2026-12-01) |
+
+## Notes
+
+- Test iPhone: **iPhone 13 Pro Max**, iOS 26.6.2 (screen 428 × 926 pt, ProMotion 120 Hz). Closest Simulator: iPhone 17 Pro Max.
+- Xcode 26.6 is the newest Xcode that runs on this Intel Mac. It fully supports iOS 26. Later TestFlight uploads (I6) may need a newer Xcode on an Apple-silicon Mac.
+- The Android `strings.xml` only holds the app name; all texts are written inside the Kotlin screens. iOS texts are ported from there.
+
+## Log
+
+- 2026-12-01 — I0 started. Step A done (Xcode 26.6 installed by hand because the App Store version needs Apple silicon). Steps B and C done. Waiting for the owner to review `IOS_PARITY.md`.
+- 2026-12-01 — Owner asked Claude to create the Xcode project instead of using the wizard; Claude wrote `ios/SwipeSort.xcodeproj` by hand. Builds with 0 warnings, test passes, runs on the Simulator.
+- 2026-12-01 — `.xcodeproj` files open in VS Code by default on this Mac; open the project with `open -a Xcode ios/SwipeSort.xcodeproj` (or Xcode → Open Existing Project).
+- 2026-12-01 — Owner added the Apple ID, paired the iPhone 13 Pro Max, turned on Developer Mode and ran the app from Xcode. **I0 done.** Waiting for "next" before I1.

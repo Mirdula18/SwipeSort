@@ -24,3 +24,15 @@ Desktop.ini
 
 # Reports written by tools\*.ps1
 tools/*-report.txt
+
+# iOS / Xcode (ios/)
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.swiftpm/
+*.ipa
+*.dSYM.zip
+*.xcarchive
+
+# macOS
+.DS_Store
