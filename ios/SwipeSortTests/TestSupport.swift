@@ -6,12 +6,16 @@ import SwiftData
 @MainActor
 final class FakeLibrary: MediaSource {
     var items: [MediaItem] = []
+    var albums: [Album] = []
+    /// Album ids each photo is already in.
+    var albumsOfPhoto: [String: Set<String>] = [:]
 
     /// Adds [count] photos. Photo n is n days old.
     func photos(_ count: Int) {
         let now = Date(timeIntervalSince1970: 1_000_000_000)
-        items = (1...max(count, 1)).prefix(count).map { n in
-            MediaItem(id: String(n), isVideo: false, date: now.addingTimeInterval(-Double(n) * 86_400))
+        items = (0..<count).map { i in
+            let n = i + 1
+            return MediaItem(id: String(n), isVideo: false, date: now.addingTimeInterval(-Double(n) * 86_400))
         }
     }
 
@@ -22,6 +26,10 @@ final class FakeLibrary: MediaSource {
     func changes() -> AsyncStream<Void> {
         AsyncStream { $0.finish() }
     }
+
+    func loadAlbums() async -> [Album] { albums }
+
+    func albumIdsContaining(_ id: String) async -> Set<String> { albumsOfPhoto[id] ?? [] }
 }
 
 /// Photo n is n MB.
@@ -41,6 +49,12 @@ func makeStore() -> QueueStore {
         configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)]
     )
     return QueueStore(context: ModelContext(container))
+}
+
+/// Settings that are thrown away after the test.
+@MainActor
+func makeSettings() -> SettingsStore {
+    SettingsStore(defaults: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
 }
 
 /// Lets queued background work (like size lookups) finish.

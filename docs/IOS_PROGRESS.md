@@ -39,7 +39,12 @@ Repo on this Mac: `/Users/sathyasheela/mir projects/SwipeSort` (not the default 
   - [x] "N left" (navigation title), Review badge, All-caught-up screen with session stats, empty-library text
   - [x] Card info strip: date · ≈ size (D2, `PHAssetResource` fileSize) and first user album or "No album"; videos: first frame + ▶ + duration; next 3 images pre-loaded
   - [x] 9 unit tests (ports of the Android queue/undo tests) pass; 0 warnings
-- [ ] **I3 — Touch-and-hold album picker**
+- [x] **I3 — Touch-and-hold album picker** (done 2026-12-01, owner confirmed on the iPhone)
+  - [x] Touch and hold 0.45 s without moving > 10 pt (same touch handler as the drag, so they never fight); haptic; card lifts ×1.04; no drag while the sheet is open
+  - [x] Sheet: search, "+ New album" (name rules, "n / 40", errors), Recent chips (last 3), user albums alphabetical with cover + count, albums the photo is already in disabled ("This photo is here now")
+  - [x] New album names remembered in `CreatedAlbum` until Apply; an existing name (any capitals) is reused
+  - [x] Pick → sheet closes → card flies up → MOVE queued (album id or new name) → "Moved to <Album> · Undo"; blue 📁 button opens the same sheet
+  - [x] 28 tests pass (album-name rules, recent albums, picker list, new-name reuse, move + undo); 0 warnings
 - [ ] **I4 — Review & apply**
 - [ ] **I5 — Filters, timeline, viewer, settings, polish**
 - [ ] **I6 — Sharing (internal only)**
@@ -67,3 +72,4 @@ Repo on this Mac: `/Users/sathyasheela/mir projects/SwipeSort` (not the default 
 - 2026-12-01 — Owner added the Apple ID, paired the iPhone 13 Pro Max, turned on Developer Mode and ran the app from Xcode. **I0 done.** Waiting for "next" before I1.
 - 2026-12-01 — I1 built, tried in the Simulator, installed on the iPhone; owner said "next". Committed.
 - 2026-12-01 — I2 built, installed on the iPhone; owner said "next". Committed.
+- 2026-12-01 — I3 built, installed on the iPhone; owner said "next". Committed.

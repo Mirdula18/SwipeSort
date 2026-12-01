@@ -7,10 +7,11 @@ import Testing
 struct SwipeViewModelTests {
     let library = FakeLibrary()
     let store = makeStore()
+    let settings = makeSettings()
     let fixedNow = Date(timeIntervalSince1970: 1_000)
 
     func newViewModel() -> SwipeViewModel {
-        SwipeViewModel(source: library, store: store, sizes: FakeSizes(), now: { [fixedNow] in fixedNow })
+        SwipeViewModel(source: library, store: store, sizes: FakeSizes(), settings: settings, now: { [fixedNow] in fixedNow })
     }
 
     func topId(_ vm: SwipeViewModel) -> String? { vm.cards.first?.id }

@@ -85,6 +85,28 @@ final class QueueStore {
         save()
     }
 
+    // MARK: - New albums
+
+    /// Album names the user created that don't exist in Photos yet (they are created at Apply time).
+    func createdAlbums() -> [CreatedAlbum] {
+        (try? context.fetch(FetchDescriptor<CreatedAlbum>(sortBy: [SortDescriptor(\.name)]))) ?? []
+    }
+
+    func addCreatedAlbum(_ name: String, at date: Date) {
+        let lower = name.lowercased()
+        guard !createdAlbums().contains(where: { $0.name.lowercased() == lower }) else { return }
+        context.insert(CreatedAlbum(name: name, createdAt: date))
+        save()
+    }
+
+    func removeCreatedAlbum(_ name: String) {
+        let lower = name.lowercased()
+        for album in createdAlbums() where album.name.lowercased() == lower {
+            context.delete(album)
+        }
+        save()
+    }
+
     // MARK: - Cleaning up
 
     /// Forgets kept / queued photos whose id is not in [existing] (deleted in another app).

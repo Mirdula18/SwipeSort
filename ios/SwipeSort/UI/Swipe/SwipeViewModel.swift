@@ -15,6 +15,30 @@ struct UndoToast: Identifiable, Equatable {
     }
 }
 
+/// The album picker sheet, open for [item].
+struct AlbumPickerState: Identifiable {
+    let item: MediaItem
+    var loading = true
+    /// The user's albums + new ones created here that are still empty, alphabetical.
+    var albums: [Album] = []
+    /// The last 3 albums used, most recent first.
+    var recent: [Album] = []
+    /// Albums the photo is already in (shown but disabled).
+    var currentAlbumIds: Set<String> = []
+
+    var id: String { item.id }
+
+    func isCurrent(_ album: Album) -> Bool {
+        album.albumId.map { currentAlbumIds.contains($0) } ?? false
+    }
+}
+
+extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
+}
+
 /// The swipe stack's brain: which photo is on top, the keep / delete / move queue, and undo.
 /// Port of android/.../ui/swipe/SwipeViewModel.kt.
 ///
@@ -37,6 +61,8 @@ final class SwipeViewModel {
     private(set) var sizes: [String: Int64] = [:]
     /// The current "… · Undo" message, if any.
     var toast: UndoToast?
+    /// Not nil while the album picker is open.
+    private(set) var albumPicker: AlbumPickerState?
 
     private struct Entry {
         let item: MediaItem
@@ -46,6 +72,7 @@ final class SwipeViewModel {
     @ObservationIgnored private let source: MediaSource
     @ObservationIgnored private let store: QueueStore
     @ObservationIgnored private let sizeSource: SizeSource
+    @ObservationIgnored private let settings: SettingsStore
     @ObservationIgnored private let now: () -> Date
 
     /// Everything not yet kept or queued, as last read from the library.
@@ -67,10 +94,17 @@ final class SwipeViewModel {
 
     static let cardsExposed = 4
 
-    init(source: MediaSource, store: QueueStore, sizes: SizeSource, now: @escaping () -> Date = Date.init) {
+    init(
+        source: MediaSource,
+        store: QueueStore,
+        sizes: SizeSource,
+        settings: SettingsStore,
+        now: @escaping () -> Date = Date.init
+    ) {
         self.source = source
         self.store = store
         self.sizeSource = sizes
+        self.settings = settings
         self.now = now
     }
 
@@ -90,6 +124,10 @@ final class SwipeViewModel {
                 pendingCount = store.pendingCount()
                 reviewedCount = store.reviewedCount()
                 loaded = true
+                // The photo the picker was opened for may be gone now.
+                if let picker = albumPicker, picker.item.id != deck[safe: head]?.id {
+                    albumPicker = nil
+                }
                 publish()
                 return
             }
@@ -105,6 +143,7 @@ final class SwipeViewModel {
         history.append(Entry(item: item, action: action))
         removed.insert(item.id)
         mutations += 1
+        albumPicker = nil
 
         let time = now()
         switch action {
@@ -124,15 +163,58 @@ final class SwipeViewModel {
                 sizeBytes: sizes[item.id],
                 queuedAt: time
             ))
+            settings.addRecentAlbum(albumId ?? Album.newKey(albumName))
         }
         publish()
         toast = UndoToast(action: action)
+    }
+
+    // MARK: - Album picker
+
+    /// Opens the album picker for the top card (touch and hold, or the album button).
+    func openAlbumPicker() {
+        guard let item = deck[safe: head], albumPicker?.item.id != item.id else { return }
+        albumPicker = AlbumPickerState(item: item)
+        Task {
+            let deviceAlbums = await source.loadAlbums()
+            let currentIds = await source.albumIdsContaining(item.id)
+            let existingNames = Set(deviceAlbums.map { $0.name.lowercased() })
+            let created = store.createdAlbums()
+                .filter { !existingNames.contains($0.name.lowercased()) }
+                .map { Album(albumId: nil, name: $0.name, coverId: nil, count: 0) }
+            let albums = (deviceAlbums + created).sorted { $0.name.lowercased() < $1.name.lowercased() }
+            let byKey = Dictionary(albums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let recent = settings.recentAlbumKeys.compactMap { byKey[$0] }
+            // Only if the picker is still open for the same photo.
+            if albumPicker?.item.id == item.id {
+                albumPicker = AlbumPickerState(item: item, loading: false, albums: albums, recent: recent, currentAlbumIds: currentIds)
+            }
+        }
+    }
+
+    /// Closes the picker without queuing anything.
+    func dismissAlbumPicker() {
+        albumPicker = nil
+    }
+
+    /// "+ New album": the album to move to, or nil if the name is not allowed.
+    /// If an album with that name already exists (any capitals) it is used instead of creating a duplicate.
+    /// A new name is remembered locally until Apply creates the album.
+    func albumForNewName(_ raw: String) -> Album? {
+        guard AlbumNames.validate(raw) == nil else { return nil }
+        let name = AlbumNames.clean(raw)
+        if let existing = albumPicker?.albums.first(where: { $0.name.lowercased() == name.lowercased() }) {
+            return existing
+        }
+        store.addCreatedAlbum(name, at: now())
+        return Album(albumId: nil, name: name, coverId: nil, count: 0)
     }
 
     /// Takes back the last action: the card returns to the top and its stored entry is removed.
     func undo() {
         guard let entry = history.popLast() else { return }
         mutations += 1
+        albumPicker = nil
         let id = entry.item.id
         // The card may already be back in the deck (e.g. after "Reset reviewed photos").
         if let index = deck[head...].firstIndex(where: { $0.id == id }) {

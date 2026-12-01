@@ -9,6 +9,12 @@ protocol MediaSource: AnyObject {
 
     /// Emits when the library changes outside the app.
     func changes() -> AsyncStream<Void>
+
+    /// The user's own albums with count and cover.
+    func loadAlbums() async -> [Album]
+
+    /// Ids of the user albums the photo is already in.
+    func albumIdsContaining(_ id: String) async -> Set<String>
 }
 
 /// Reads the library through PhotoKit. Read-only: nothing here deletes or changes any photo.
@@ -30,6 +36,14 @@ final class MediaRepository: MediaSource {
         let result = hidden.isEmpty ? all : all.filter { !hidden.contains($0.id) }
         appLog.debug("Library loaded: \(all.count) items, \(result.count) not reviewed yet\(onlyAlbum == nil ? "" : " (test mode)")")
         return result
+    }
+
+    func loadAlbums() async -> [Album] {
+        await PhotoLibraryReader.loadAlbums()
+    }
+
+    func albumIdsContaining(_ id: String) async -> Set<String> {
+        await PhotoLibraryReader.albumIdsContaining(id)
     }
 
     /// Starts listening for library changes. Call only once photo access was granted

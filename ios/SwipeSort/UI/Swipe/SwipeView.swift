@@ -10,6 +10,8 @@ struct SwipeView: View {
     @State private var model: SwipeViewModel
     /// Button presses go to the card stack so they use the same fly-off animation as a finger.
     @State private var command: CardCommand?
+    /// The album chosen in the picker; the card flies up once the sheet has closed.
+    @State private var pickedAlbum: Album?
 
     init(container: AppContainer, limited: Bool, accessVersion: Int) {
         self.container = container
@@ -18,7 +20,8 @@ struct SwipeView: View {
         _model = State(initialValue: SwipeViewModel(
             source: container.media,
             store: container.queue,
-            sizes: container.sizes
+            sizes: container.sizes,
+            settings: container.settings
         ))
     }
 
@@ -43,10 +46,10 @@ struct SwipeView: View {
             ActionButtons(
                 hasCard: !model.cards.isEmpty,
                 canUndo: model.canUndo,
-                albumEnabled: false,
+                albumEnabled: true,
                 onDelete: { command = CardCommand(action: .delete) },
                 onUndo: { model.undo() },
-                onAlbum: {},
+                onAlbum: { model.openAlbumPicker() },
                 onKeep: { command = CardCommand(action: .keep) }
             )
             .padding(.bottom, 12)
@@ -69,6 +72,30 @@ struct SwipeView: View {
             guard model.toast != nil else { return }
             try? await Task.sleep(for: .seconds(4))
             if !Task.isCancelled { model.toast = nil }
+        }
+        .sheet(
+            item: Binding(
+                get: { model.albumPicker },
+                set: { if $0 == nil { model.dismissAlbumPicker() } }
+            ),
+            onDismiss: {
+                // The sheet is gone: now the card flies up and the move is queued.
+                if let album = pickedAlbum {
+                    pickedAlbum = nil
+                    command = CardCommand(action: .move(albumId: album.albumId, albumName: album.name))
+                }
+            }
+        ) { picker in
+            AlbumPickerSheet(
+                state: picker,
+                albumForNewName: { model.albumForNewName($0) },
+                onPick: { album in
+                    pickedAlbum = album
+                    model.dismissAlbumPicker()
+                }
+            )
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
         }
         .toolbar { toolbar }
         // "N left" in the middle of the top bar.
@@ -96,8 +123,8 @@ struct SwipeView: View {
                 sizes: model.sizes,
                 command: command,
                 haptics: container.settings.haptics,
-                locked: false,
-                onLongPress: nil,
+                locked: model.albumPicker != nil,
+                onLongPress: { model.openAlbumPicker() },
                 onTap: {},
                 onSwiped: { model.act($0) }
             )

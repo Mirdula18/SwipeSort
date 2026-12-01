@@ -40,6 +40,37 @@ nonisolated enum PhotoLibraryReader {
             .firstObject
     }
 
+    /// The user's own albums (the ones made in Photos), with photo/video count and newest item as cover.
+    static func loadAlbums() async -> [Album] {
+        await Task.detached(priority: .userInitiated) {
+            var albums: [Album] = []
+            let collections = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: nil)
+            collections.enumerateObjects { collection, _, _ in
+                let assets = PHAsset.fetchAssets(in: collection, options: mediaOptions())
+                albums.append(Album(
+                    albumId: collection.localIdentifier,
+                    name: collection.localizedTitle ?? "Untitled",
+                    coverId: assets.firstObject?.localIdentifier,
+                    count: assets.count
+                ))
+            }
+            return albums
+        }.value
+    }
+
+    /// Ids of the user albums that already contain the photo.
+    static func albumIdsContaining(_ id: String) async -> Set<String> {
+        await Task.detached(priority: .userInitiated) {
+            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { return [] }
+            var ids = Set<String>()
+            PHAssetCollection.fetchAssetCollectionsContaining(asset, with: .album, options: nil)
+                .enumerateObjects { collection, _, _ in
+                    if collection.assetCollectionSubtype == .albumRegular { ids.insert(collection.localIdentifier) }
+                }
+            return ids
+        }.value
+    }
+
     // MARK: - Private
 
     private static func mediaOptions() -> PHFetchOptions {
