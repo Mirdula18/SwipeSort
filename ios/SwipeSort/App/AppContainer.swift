@@ -15,6 +15,7 @@ final class AppContainer {
     @ObservationIgnored let queue: QueueStore
     @ObservationIgnored let media: MediaRepository
     @ObservationIgnored let images: ImageLoader
+    @ObservationIgnored let sizes: PhotoSizeReader
 
     @ObservationIgnored private var pruned = false
 
@@ -35,6 +36,7 @@ final class AppContainer {
         queue = QueueStore(context: modelContainer.mainContext)
         media = MediaRepository(settings: settings)
         images = ImageLoader()
+        sizes = PhotoSizeReader()
     }
 
     /// Once per launch, with full access only: forget kept/queued photos that no longer exist.

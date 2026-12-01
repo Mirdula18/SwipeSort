@@ -3,7 +3,8 @@ import OSLog
 import SwiftData
 
 /// Reads and writes the kept ("reviewed") photos and the pending queue in the local database.
-/// Nothing here touches the photo library itself.
+/// Nothing here touches the photo library itself. Every change is saved at once, so it survives
+/// the app being closed.
 final class QueueStore {
     let context: ModelContext
 
@@ -11,20 +12,80 @@ final class QueueStore {
         self.context = context
     }
 
+    // MARK: - Reading
+
     func reviewedIds() -> Set<String> {
-        let items = (try? context.fetch(FetchDescriptor<ReviewedItem>())) ?? []
-        return Set(items.map(\.assetId))
+        Set(((try? context.fetch(FetchDescriptor<ReviewedItem>())) ?? []).map(\.assetId))
     }
 
     func pendingIds() -> Set<String> {
-        let items = (try? context.fetch(FetchDescriptor<PendingAction>())) ?? []
-        return Set(items.map(\.assetId))
+        Set(((try? context.fetch(FetchDescriptor<PendingAction>())) ?? []).map(\.assetId))
     }
 
     /// Photos that must not appear in the swipe stack: kept + queued.
     func hiddenIds() -> Set<String> {
         reviewedIds().union(pendingIds())
     }
+
+    func reviewedCount() -> Int {
+        (try? context.fetchCount(FetchDescriptor<ReviewedItem>())) ?? 0
+    }
+
+    func pendingCount() -> Int {
+        (try? context.fetchCount(FetchDescriptor<PendingAction>())) ?? 0
+    }
+
+    /// The queue, oldest first.
+    func pending() -> [PendingAction] {
+        let descriptor = FetchDescriptor<PendingAction>(sortBy: [SortDescriptor(\.queuedAt)])
+        return (try? context.fetch(descriptor)) ?? []
+    }
+
+    // MARK: - Keep
+
+    func keep(_ id: String, at date: Date) {
+        deleteReviewed(id)
+        context.insert(ReviewedItem(assetId: id, reviewedAt: date))
+        save()
+    }
+
+    func unkeep(_ id: String) {
+        deleteReviewed(id)
+        save()
+    }
+
+    func clearReviewed() {
+        try? context.delete(model: ReviewedItem.self)
+        save()
+    }
+
+    // MARK: - Queue
+
+    /// Queues [action] for its photo, replacing an older entry for the same photo.
+    func queue(_ action: PendingAction) {
+        deletePending(action.assetId)
+        context.insert(action)
+        save()
+    }
+
+    func unqueue(_ id: String) {
+        deletePending(id)
+        save()
+    }
+
+    func unqueue(_ ids: [String]) {
+        for id in ids { deletePending(id) }
+        save()
+    }
+
+    /// Fills in the size of a queued photo once it is known (sizes are read in the background).
+    func setSizeIfQueued(_ id: String, bytes: Int64) {
+        guard let row = pendingRow(id), row.sizeBytes == nil else { return }
+        row.sizeBytes = bytes
+        save()
+    }
+
+    // MARK: - Cleaning up
 
     /// Forgets kept / queued photos whose id is not in [existing] (deleted in another app).
     func forgetAll(except existing: Set<String>) {
@@ -49,5 +110,23 @@ final class QueueStore {
         } catch {
             appLog.error("Could not save the database: \(error.localizedDescription)")
         }
+    }
+
+    // MARK: - Private
+
+    private func pendingRow(_ id: String) -> PendingAction? {
+        var descriptor = FetchDescriptor<PendingAction>(predicate: #Predicate { $0.assetId == id })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    private func deletePending(_ id: String) {
+        let rows = (try? context.fetch(FetchDescriptor<PendingAction>(predicate: #Predicate { $0.assetId == id }))) ?? []
+        for row in rows { context.delete(row) }
+    }
+
+    private func deleteReviewed(_ id: String) {
+        let rows = (try? context.fetch(FetchDescriptor<ReviewedItem>(predicate: #Predicate { $0.assetId == id }))) ?? []
+        for row in rows { context.delete(row) }
     }
 }

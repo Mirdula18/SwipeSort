@@ -19,7 +19,7 @@ struct RootView: View {
                 PermissionView(denied: true, onAllow: requestAccess, onOpenSettings: openSettings)
             case .full, .limited:
                 NavigationStack {
-                    HomeView(container: container, limited: access == .limited, accessVersion: accessVersion)
+                    SwipeView(container: container, limited: access == .limited, accessVersion: accessVersion)
                 }
                 .task(id: access) {
                     container.media.startObserving()

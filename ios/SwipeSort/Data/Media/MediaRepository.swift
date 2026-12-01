@@ -58,10 +58,40 @@ final class MediaRepository: MediaSource {
 
     /// Manually signal a change (e.g. after the limited-access picker or Test mode changed).
     func broadcast() {
+        forgetAlbumNames()
         for continuation in listeners.values {
             continuation.yield()
         }
     }
+
+    /// Name of the first of the user's own albums that contains the photo (nil = in no album).
+    /// Only asked for the cards on screen, never for the whole library.
+    func albumName(for id: String) async -> String? {
+        if let cached = albumNames[id] { return cached.name }
+        let name = await Task.detached(priority: .utility) { () -> String? in
+            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { return nil }
+            var found: String?
+            PHAssetCollection.fetchAssetCollectionsContaining(asset, with: .album, options: nil)
+                .enumerateObjects { collection, _, stop in
+                    if collection.assetCollectionSubtype == .albumRegular {
+                        found = collection.localizedTitle
+                        stop.pointee = true
+                    }
+                }
+            return found
+        }.value
+        if albumNames.count > 300 { albumNames.removeAll() }
+        albumNames[id] = CachedName(name: name)
+        return name
+    }
+
+    /// Album names can change (photo added to an album); forget them when the library changes.
+    func forgetAlbumNames() {
+        albumNames.removeAll()
+    }
+
+    private struct CachedName { let name: String? }
+    private var albumNames: [String: CachedName] = [:]
 
     /// Forgets kept/queued photos that no longer exist (deleted in another app).
     /// Call only with FULL access: with limited access, photos the app can't see would wrongly look missing.

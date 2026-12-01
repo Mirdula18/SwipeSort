@@ -30,7 +30,15 @@ Repo on this Mac: `/Users/sathyasheela/mir projects/SwipeSort` (not the default 
   - [x] DEBUG only: "Seed 40 test photos" (album SwipeSortTest, dated 5 days apart) and "Test mode: only show SwipeSortTest album". Checked: the Release build contains neither.
   - [x] Temporary screen "N photos found" + newest photo
   - [x] 0 warnings; 1 placeholder test passes; tried in the Simulator; installed on the iPhone
-- [ ] **I2 — Swipe stack, keep/delete queue, undo**
+- [x] **I2 — Swipe stack, keep/delete queue, undo** (done 2026-12-01, owner confirmed on the iPhone)
+  - [x] Card stack: top + 2 behind, drag with rotation (±12°), KEEP/DELETE stamps, 30 % threshold or 1,000 pt/s fling, spring-back, fly-off 0.22 s; one touch handler for drag / hold / tap
+  - [x] Haptics: light at the threshold, medium on commit (follows the haptics setting)
+  - [x] Buttons ✕ ↶ 📁 ✓ (📁 enabled in I3)
+  - [x] Keep → `ReviewedItem`; Delete → `PendingAction` (saved at once, survives closing the app)
+  - [x] Unlimited undo + 4 s message ("Kept" / "Marked to delete", as in the Android code)
+  - [x] "N left" (navigation title), Review badge, All-caught-up screen with session stats, empty-library text
+  - [x] Card info strip: date · ≈ size (D2, `PHAssetResource` fileSize) and first user album or "No album"; videos: first frame + ▶ + duration; next 3 images pre-loaded
+  - [x] 9 unit tests (ports of the Android queue/undo tests) pass; 0 warnings
 - [ ] **I3 — Touch-and-hold album picker**
 - [ ] **I4 — Review & apply**
 - [ ] **I5 — Filters, timeline, viewer, settings, polish**
@@ -58,3 +66,4 @@ Repo on this Mac: `/Users/sathyasheela/mir projects/SwipeSort` (not the default 
 - 2026-12-01 — `.xcodeproj` files open in VS Code by default on this Mac; open the project with `open -a Xcode ios/SwipeSort.xcodeproj` (or Xcode → Open Existing Project).
 - 2026-12-01 — Owner added the Apple ID, paired the iPhone 13 Pro Max, turned on Developer Mode and ran the app from Xcode. **I0 done.** Waiting for "next" before I1.
 - 2026-12-01 — I1 built, tried in the Simulator, installed on the iPhone; owner said "next". Committed.
+- 2026-12-01 — I2 built, installed on the iPhone; owner said "next". Committed.
