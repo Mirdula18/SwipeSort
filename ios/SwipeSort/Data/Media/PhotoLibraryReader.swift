@@ -73,6 +73,45 @@ nonisolated enum PhotoLibraryReader {
         }.value
     }
 
+    /// Albums for the filter's "From album": the user's own albums plus iPhone's ready-made ones
+    /// (Screenshots, Selfies, Favourites, Videos, Live Photos), only those with items in them.
+    static func loadFilterAlbums() async -> [Album] {
+        let own = await loadAlbums()
+        let smart = await Task.detached(priority: .userInitiated) { () -> [Album] in
+            let subtypes: [PHAssetCollectionSubtype] = [
+                .smartAlbumScreenshots, .smartAlbumSelfPortraits, .smartAlbumFavorites,
+                .smartAlbumVideos, .smartAlbumLivePhotos,
+            ]
+            var albums: [Album] = []
+            for subtype in subtypes {
+                PHAssetCollection.fetchAssetCollections(with: .smartAlbum, subtype: subtype, options: nil)
+                    .enumerateObjects { collection, _, _ in
+                        let assets = PHAsset.fetchAssets(in: collection, options: mediaOptions())
+                        albums.append(Album(
+                            albumId: collection.localIdentifier,
+                            name: collection.localizedTitle ?? "Album",
+                            coverId: assets.firstObject?.localIdentifier,
+                            count: assets.count
+                        ))
+                    }
+            }
+            return albums
+        }.value
+        return (smart + own.sorted { $0.name.lowercased() < $1.name.lowercased() }).filter { $0.count > 0 }
+    }
+
+    /// Ids of all photos and videos in one album.
+    static func assetIds(inAlbum albumId: String) async -> Set<String> {
+        await Task.detached(priority: .userInitiated) {
+            guard let album = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [albumId], options: nil).firstObject
+            else { return [] }
+            var ids = Set<String>()
+            PHAsset.fetchAssets(in: album, options: mediaOptions())
+                .enumerateObjects { asset, _, _ in ids.insert(asset.localIdentifier) }
+            return ids
+        }.value
+    }
+
     /// Ids of the user albums that already contain the photo.
     static func albumIdsContaining(_ id: String) async -> Set<String> {
         await Task.detached(priority: .userInitiated) {

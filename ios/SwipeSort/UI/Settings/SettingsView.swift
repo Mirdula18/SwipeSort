@@ -1,9 +1,13 @@
 import SwiftUI
 
-/// Settings. I1 only has the debug tools and About; the rest arrives in I4/I5
-/// (see android/.../ui/settings/SettingsScreen.kt).
+/// Settings. Port of android/.../ui/settings/SettingsScreen.kt without the Android-only items
+/// ("Delete permanently", "Skip confirmation dialogs", Trash/Restore: see docs/IOS_PARITY.md §8).
 struct SettingsView: View {
     @Environment(AppContainer.self) private var container
+
+    @State private var keptCount = 0
+    @State private var confirmReset = false
+    @State private var resetDone = false
 
     #if DEBUG
     @State private var seeding = false
@@ -13,36 +17,17 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var settings = container.settings
         Form {
-            #if DEBUG
             Section {
-                Button {
-                    seed()
-                } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Seed 40 test photos")
-                            .foregroundStyle(seeding ? Theme.secondaryText : Theme.text)
-                        Text(seedSubtitle)
-                            .font(.footnote)
-                            .foregroundStyle(Theme.secondaryText)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .disabled(seeding)
-
-                Toggle(isOn: $settings.testMode) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Test mode: only show SwipeSortTest album")
-                        Text("Keeps your real photos out of the app while testing.")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.secondaryText)
-                    }
+                Toggle(isOn: $settings.haptics) {
+                    SettingText(title: "Vibration (haptics)",
+                                subtitle: "A small tick when a card crosses the line and when it flies off.")
                 }
                 .tint(Theme.violet)
-            } header: {
-                Text("Testing (debug builds only)")
+                Toggle(isOn: $settings.includeVideos) {
+                    SettingText(title: "Include videos", subtitle: "Off = the swipe stack shows photos only.")
+                }
+                .tint(Theme.violet)
             }
-            #endif
 
             Section("Deleted photos") {
                 Label {
@@ -56,6 +41,53 @@ struct SettingsView: View {
                 .padding(.vertical, 4)
             }
 
+            Section {
+                Button {
+                    confirmReset = true
+                } label: {
+                    SettingText(
+                        title: "Reset reviewed photos",
+                        subtitle: resetDone
+                            ? "Done. All kept photos will appear again."
+                            : "All kept photos will appear again in the swipe stack."
+                    )
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+
+            Section("Stats (all time)") {
+                StatRow(label: "Reviewed", value: Format.count(keptCount + settings.statsDeleted + settings.statsMoved))
+                StatRow(label: "Kept", value: Format.count(keptCount))
+                StatRow(label: "Deleted", value: Format.count(settings.statsDeleted))
+                StatRow(label: "Moved", value: Format.count(settings.statsMoved))
+                StatRow(label: "Space freed", value: "≈ " + Format.size(settings.statsFreedBytes))
+            }
+
+            #if DEBUG
+            Section {
+                Button {
+                    seed()
+                } label: {
+                    SettingText(title: "Seed 40 test photos", subtitle: seedSubtitle)
+                        .opacity(seeding ? 0.5 : 1)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(seeding)
+
+                Toggle(isOn: $settings.testMode) {
+                    SettingText(title: "Test mode: only show SwipeSortTest album",
+                                subtitle: "Keeps your real photos out of the app while testing.")
+                }
+                .tint(Theme.violet)
+            } header: {
+                Text("Testing (debug builds only)")
+            }
+            #endif
+
             Section("About") {
                 Text("SwipeSort \(Self.version)\n\nPrivacy: SwipeSort works fully offline. It has no network code, no ads and no analytics. Your photos never leave your phone.")
                     .font(.callout)
@@ -65,8 +97,20 @@ struct SettingsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Theme.background.ignoresSafeArea())
+        .foregroundStyle(Theme.text)
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { keptCount = container.queue.reviewedCount() }
+        .alert("Reset reviewed photos?", isPresented: $confirmReset) {
+            Button("Cancel", role: .cancel) {}
+            Button("Reset", role: .destructive) {
+                container.queue.clearReviewed()
+                keptCount = 0
+                resetDone = true
+            }
+        } message: {
+            Text("Every photo you kept will be shown again in the swipe stack. No photo is changed or deleted, and photos marked to delete stay marked.")
+        }
     }
 
     private static var version: String {
@@ -92,4 +136,32 @@ struct SettingsView: View {
         }
     }
     #endif
+}
+
+private struct SettingText: View {
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+            Text(subtitle)
+                .font(.footnote)
+                .foregroundStyle(Theme.secondaryText)
+        }
+    }
+}
+
+private struct StatRow: View {
+    let label: String
+    let value: String
+
+    var body: some View {
+        HStack {
+            Text(label).foregroundStyle(Theme.secondaryText)
+            Spacer()
+            Text(value).bold().monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
 }

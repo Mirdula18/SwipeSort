@@ -15,7 +15,7 @@ final class AppContainer {
     @ObservationIgnored let queue: QueueStore
     @ObservationIgnored let media: MediaRepository
     @ObservationIgnored let images: ImageLoader
-    @ObservationIgnored let sizes: PhotoSizeReader
+    @ObservationIgnored let sizes: SizeIndex
     @ObservationIgnored let actions: MediaActions
 
     @ObservationIgnored private var pruned = false
@@ -37,7 +37,7 @@ final class AppContainer {
         queue = QueueStore(context: modelContainer.mainContext)
         media = MediaRepository(settings: settings)
         images = ImageLoader()
-        sizes = PhotoSizeReader()
+        sizes = SizeIndex(context: modelContainer.mainContext)
         actions = MediaActions()
     }
 

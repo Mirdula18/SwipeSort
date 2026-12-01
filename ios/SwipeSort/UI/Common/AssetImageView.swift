@@ -6,6 +6,8 @@ import SwiftUI
 struct AssetImageView: View {
     let id: String
     var contentMode: ContentMode = .fit
+    /// Load the image this many times sharper than its size on screen (the viewer uses 3 for zooming).
+    var detail: CGFloat = 1
 
     @Environment(AppContainer.self) private var container
     @Environment(\.displayScale) private var displayScale
@@ -52,7 +54,7 @@ struct AssetImageView: View {
     private func load(size: CGSize) async {
         guard size.width > 0, size.height > 0 else { return }
         state = .loading
-        let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
+        let pixels = CGSize(width: size.width * displayScale * detail, height: size.height * displayScale * detail)
         let stream = container.images.images(
             for: id,
             targetSize: pixels,

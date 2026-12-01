@@ -63,6 +63,14 @@ final class SwipeViewModel {
     var toast: UndoToast?
     /// Not nil while the album picker is open.
     private(set) var albumPicker: AlbumPickerState?
+    /// What the stack currently shows (type, order, album, month).
+    private(set) var filter = Filter()
+    /// True when the stack is empty only because of the filter (other photos are still waiting).
+    private(set) var filteredOut = false
+    /// Albums for the filter sheet (loaded when the sheet opens).
+    private(set) var filterAlbums: [Album] = []
+    /// "Largest first": sizes being measured (done, total). nil when not measuring.
+    private(set) var measuring: (done: Int, total: Int)?
 
     private struct Entry {
         let item: MediaItem
@@ -74,6 +82,11 @@ final class SwipeViewModel {
     @ObservationIgnored private let sizeSource: SizeSource
     @ObservationIgnored private let settings: SettingsStore
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let calendar: Calendar
+    /// Keeps the Random order the same for the whole session.
+    @ObservationIgnored private let seed: UInt64
+    /// Ids in the filter's album (nil = no album filter).
+    @ObservationIgnored private var filterAlbumIds: Set<String>?
 
     /// Everything not yet kept or queued, as last read from the library.
     @ObservationIgnored private var base: [MediaItem] = []
@@ -99,13 +112,18 @@ final class SwipeViewModel {
         store: QueueStore,
         sizes: SizeSource,
         settings: SettingsStore,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        calendar: Calendar = .current,
+        seed: UInt64 = .random(in: 0...UInt64.max)
     ) {
         self.source = source
         self.store = store
         self.sizeSource = sizes
         self.settings = settings
         self.now = now
+        self.calendar = calendar
+        self.seed = seed
+        if !settings.includeVideos { filter.type = .photos }
     }
 
     /// Reads the library again (start-up, library changed, access changed, Test mode changed).
@@ -115,10 +133,17 @@ final class SwipeViewModel {
         while true {
             let startedAt = mutations
             let items = await source.loadUnreviewed(hidden: store.hiddenIds())
+            // The album's contents may have changed too.
+            let albumIds: Set<String>? = if let albumId = filter.albumId {
+                await source.assetIds(inAlbum: albumId)
+            } else {
+                nil
+            }
             // A newer refresh started meanwhile: let that one finish the job.
             guard generation == refreshGeneration else { return }
             if startedAt == mutations {
                 base = items
+                if filter.albumId != nil { filterAlbumIds = albumIds }
                 removed.removeAll()
                 rebuildDeck()
                 pendingCount = store.pendingCount()
@@ -241,10 +266,74 @@ final class SwipeViewModel {
         toast = nil
     }
 
+    // MARK: - Filters and timeline
+
+    /// Changes what the stack shows. Applied immediately.
+    func setFilter(_ newFilter: Filter) async {
+        guard newFilter != filter else { return }
+        albumPicker = nil
+        if newFilter.albumId != filter.albumId {
+            filterAlbumIds = if let albumId = newFilter.albumId { await source.assetIds(inAlbum: albumId) } else { nil }
+        }
+        filter = newFilter
+        if newFilter.order == .largest {
+            // "Largest first" needs every size; each photo is only measured once (sizes are remembered).
+            let ids = available.map(\.id)
+            measuring = (0, ids.count)
+            await sizeSource.measure(ids) { [weak self] done, total in self?.measuring = (done, total) }
+            measuring = nil
+            sizes.merge(sizeSource.known) { _, new in new }
+        }
+        rebuildDeck()
+        publish()
+    }
+
+    /// Settings switch "Include videos".
+    func setIncludeVideos(_ include: Bool) async {
+        if !include && filter.type != .photos {
+            var newFilter = filter
+            newFilter.type = .photos
+            await setFilter(newFilter)
+        } else if include && filter.type == .photos {
+            var newFilter = filter
+            newFilter.type = .both
+            await setFilter(newFilter)
+        }
+    }
+
+    /// Loads the album list for the filter sheet.
+    func loadFilterAlbums() async {
+        filterAlbums = await source.loadFilterAlbums()
+    }
+
+    /// Months that still have photos to review, newest first (respects the type and album filter).
+    func timeline() async -> [MonthGroup] {
+        let items = available
+        let current = filter
+        let albumIds = filterAlbumIds
+        let knownSizes = sizes.merging(sizeSource.known) { _, new in new }
+        let calendar = calendar
+        return await Task.detached(priority: .userInitiated) {
+            MediaFilter.timeline(items, filter: current, albumIds: albumIds, sizes: knownSizes, calendar: calendar)
+        }.value
+    }
+
     // MARK: - Private
 
+    /// Everything still waiting, before filtering.
+    private var available: [MediaItem] {
+        removed.isEmpty ? base : base.filter { !removed.contains($0.id) }
+    }
+
     private func rebuildDeck() {
-        deck = removed.isEmpty ? base : base.filter { !removed.contains($0.id) }
+        deck = MediaFilter.apply(
+            available,
+            filter: filter,
+            albumIds: filterAlbumIds,
+            sizes: sizes.merging(sizeSource.known) { _, new in new },
+            seed: seed,
+            calendar: calendar
+        )
         head = 0
     }
 
@@ -265,6 +354,7 @@ final class SwipeViewModel {
         canUndo = !history.isEmpty
         session = stats
         emptyGallery = loaded && base.isEmpty && pendingCount == 0 && reviewedCount == 0
+        filteredOut = loaded && head >= deck.count && base.count > removed.count
         loading = !loaded
         requestSizes()
     }

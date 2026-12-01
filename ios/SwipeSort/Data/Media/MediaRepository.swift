@@ -22,6 +22,12 @@ protocol MediaSource: AnyObject {
     /// DEBUG Test mode: the only photo ids the app may touch (the SwipeSortTest album).
     /// nil = no restriction (Test mode off, and always in Release builds).
     func testModeAllowedIds() async -> Set<String>?
+
+    /// Albums offered in the filter's "From album" list.
+    func loadFilterAlbums() async -> [Album]
+
+    /// Ids of the items in one album (for the album filter).
+    func assetIds(inAlbum albumId: String) async -> Set<String>
 }
 
 /// Reads the library through PhotoKit. Read-only: nothing here deletes or changes any photo.
@@ -51,6 +57,14 @@ final class MediaRepository: MediaSource {
 
     func albumIdsContaining(_ id: String) async -> Set<String> {
         await PhotoLibraryReader.albumIdsContaining(id)
+    }
+
+    func loadFilterAlbums() async -> [Album] {
+        await PhotoLibraryReader.loadFilterAlbums()
+    }
+
+    func assetIds(inAlbum albumId: String) async -> Set<String> {
+        await PhotoLibraryReader.assetIds(inAlbum: albumId)
     }
 
     func itemsById(_ ids: [String]) async -> [String: MediaItem] {

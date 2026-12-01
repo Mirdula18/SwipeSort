@@ -93,7 +93,10 @@ Owner review: ☑ reviewed 2026-12-01. Decisions: D1 add-only · D2 read size ("
 |---|---|---|---|
 | Show: Both / Photos / Videos | Same | same | |
 | Order: Newest / Oldest / Random (same order all session) / Largest | Same; Largest depends on D2 | same / decision | |
-| Date: **one month** picked from the Timeline (not a date range as the spec says) | Same | same | Code wins over the spec. |
+| Date: **one month** picked from the Timeline (not a date range as the spec says) | Same | same | Code wins over the spec (the I5 prompt also said "date range"; the Android month picker was kept). |
+| Largest first: sorted by the file size column (instant) | Sizes are measured once with a progress line "Finding the largest photos… n of N", then remembered (`SizeCache`) | adapted | iOS has no size column to sort on (decision D2). |
+| App icon from the owner's logo (`logo/`), scaled into the adaptive-icon safe zone | Same logo, cropped to fill iOS's rounded square | same | |
+| Tap a card → viewer; TalkBack labels | Same; VoiceOver: card has actions Keep / Delete / Move to album / View full screen | same | |
 | From album: any folder | Your albums **plus** Screenshots, Selfies, Favourites, Videos, Live Photos (iOS smart albums) | adapted | iOS has no folders; these are the useful ready-made groups. |
 | **Timeline** screen (not in the spec): every month with photos left, newest first; counts, size, 8 previews (4 per row); year chips; "All dates" | Same | same | Added in Android M5 at the owner's request. |
 | Filter is not saved: it resets when the app restarts | Same | same | |

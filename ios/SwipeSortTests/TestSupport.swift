@@ -38,6 +38,11 @@ final class FakeLibrary: MediaSource {
     /// Test mode restriction (nil = none).
     var allowedIds: Set<String>?
     func testModeAllowedIds() async -> Set<String>? { allowedIds }
+
+    /// Album id -> photo ids, for the album filter.
+    var albumContents: [String: Set<String>] = [:]
+    func loadFilterAlbums() async -> [Album] { albums }
+    func assetIds(inAlbum albumId: String) async -> Set<String> { albumContents[albumId] ?? [] }
 }
 
 /// Records what would have been changed in the library.
@@ -68,8 +73,17 @@ final class FakeChanger: LibraryChanger {
 /// Photo n is n MB.
 @MainActor
 final class FakeSizes: SizeSource {
+    private(set) var known: [String: Int64] = [:]
+
     func size(for id: String) async -> Int64? {
-        Int64(id).map { $0 * 1_000_000 }
+        let bytes = Int64(id).map { $0 * 1_000_000 }
+        if let bytes { known[id] = bytes }
+        return bytes
+    }
+
+    func measure(_ ids: [String], progress: @escaping (Int, Int) -> Void) async {
+        for id in ids { _ = await size(for: id) }
+        progress(ids.count, ids.count)
     }
 }
 

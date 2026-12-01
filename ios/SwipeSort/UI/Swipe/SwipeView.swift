@@ -13,6 +13,12 @@ struct SwipeView: View {
     /// The album chosen in the picker; the card flies up once the sheet has closed.
     @State private var pickedAlbum: Album?
     @State private var showReview = false
+    @State private var showSettings = false
+    @State private var showFilters = false
+    @State private var showTimeline = false
+    @State private var timelineGroups: [MonthGroup]?
+    /// The photo shown full screen (tap on a card).
+    @State private var viewerItem: MediaItem?
 
     init(container: AppContainer, limited: Bool, accessVersion: Int) {
         self.container = container
@@ -38,6 +44,13 @@ struct SwipeView: View {
                 TestModeChip()
             }
             #endif
+            if let scope = scopeText {
+                // What is being cleaned right now, e.g. "March 2024 · Screenshots".
+                Text(scope)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
+            }
 
             ZStack {
                 content
@@ -45,7 +58,7 @@ struct SwipeView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             ActionButtons(
-                hasCard: !model.cards.isEmpty,
+                hasCard: !model.cards.isEmpty && model.measuring == nil,
                 canUndo: model.canUndo,
                 albumEnabled: true,
                 onDelete: { command = CardCommand(action: .delete) },
@@ -98,12 +111,47 @@ struct SwipeView: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $showFilters) {
+            FilterSheet(
+                filter: model.filter,
+                albums: model.filterAlbums,
+                onChange: { newFilter in Task { await model.setFilter(newFilter) } },
+                onOpenTimeline: {
+                    showFilters = false
+                    openTimeline()
+                }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .task { await model.loadFilterAlbums() }
+        }
+        .fullScreenCover(item: $viewerItem) { item in
+            ViewerView(item: item)
+        }
         .navigationDestination(isPresented: $showReview) {
             ReviewView(container: container)
+        }
+        .navigationDestination(isPresented: $showSettings) {
+            SettingsView()
+        }
+        .navigationDestination(isPresented: $showTimeline) {
+            TimelineView(groups: timelineGroups, selected: model.filter.month) { month in
+                var newFilter = model.filter
+                newFilter.month = month
+                Task { await model.setFilter(newFilter) }
+                showTimeline = false
+            }
         }
         .onChange(of: showReview) { _, open in
             // Back from Review: photos taken out of the queue return to the stack, counts change.
             if !open { Task { await model.refresh() } }
+        }
+        .onChange(of: showSettings) { _, open in
+            // Back from Settings: "Reset reviewed photos" may have brought kept photos back.
+            if !open { Task { await model.refresh() } }
+        }
+        .onChange(of: container.settings.includeVideos) { _, include in
+            Task { await model.setIncludeVideos(include) }
         }
         .toolbar { toolbar }
         // "N left" in the middle of the top bar.
@@ -125,6 +173,19 @@ struct SwipeView: View {
     private var content: some View {
         if model.loading {
             ProgressView()
+        } else if let measuring = model.measuring {
+            VStack(spacing: 12) {
+                ProgressView(value: Double(measuring.done), total: Double(max(measuring.total, 1)))
+                    .frame(maxWidth: 240)
+                Text("Finding the largest photos… \(Format.count(measuring.done)) of \(Format.count(measuring.total))")
+                    .font(.callout)
+                    .foregroundStyle(Theme.secondaryText)
+                    .multilineTextAlignment(.center)
+                Text("This happens once; sizes are remembered.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondaryText)
+            }
+            .padding(24)
         } else if !model.cards.isEmpty {
             CardStack(
                 cards: model.cards,
@@ -133,17 +194,31 @@ struct SwipeView: View {
                 haptics: container.settings.haptics,
                 locked: model.albumPicker != nil,
                 onLongPress: { model.openAlbumPicker() },
-                onTap: {},
+                onTap: { viewerItem = model.cards.first },
                 onSwiped: { model.act($0) }
             )
             .padding(.top, 4)
             .padding(.bottom, 32)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Swipe right to keep, left to delete, touch and hold for albums. Or use the actions.")
+            .accessibilityActions {
+                Button("Keep") { command = CardCommand(action: .keep) }
+                Button("Delete") { command = CardCommand(action: .delete) }
+                Button("Move to album") { model.openAlbumPicker() }
+                Button("View full screen") { viewerItem = model.cards.first }
+            }
         } else if model.emptyGallery {
             Text(emptyText)
                 .font(.body)
                 .foregroundStyle(Theme.secondaryText)
                 .multilineTextAlignment(.center)
                 .padding(24)
+        } else if model.filteredOut {
+            FilteredOutView(
+                month: model.filter.month,
+                onPickMonth: openTimeline,
+                onClear: { Task { await model.setFilter(Filter(type: container.settings.includeVideos ? .both : .photos)) } }
+            )
         } else {
             AllDoneView(session: model.session, pendingCount: model.pendingCount) { showReview = true }
         }
@@ -151,13 +226,25 @@ struct SwipeView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            NavigationLink {
-                SettingsView()
+        ToolbarItemGroup(placement: .topBarLeading) {
+            Button {
+                showSettings = true
             } label: {
                 Image(systemName: "gearshape")
             }
             .accessibilityLabel("Settings")
+            Button {
+                showFilters = true
+            } label: {
+                Image(systemName: model.filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    .foregroundStyle(model.filter.isActive ? Theme.accent : Theme.text)
+            }
+            .accessibilityLabel(model.filter.isActive ? "Filters (active)" : "Filters")
+            Button(action: openTimeline) {
+                Image(systemName: "calendar")
+                    .foregroundStyle(model.filter.month != nil ? Theme.accent : Theme.text)
+            }
+            .accessibilityLabel("Timeline: jump to a month")
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button {
@@ -176,6 +263,21 @@ struct SwipeView: View {
         }
     }
 
+    private func openTimeline() {
+        timelineGroups = nil
+        showTimeline = true
+        Task { timelineGroups = await model.timeline() }
+    }
+
+    /// e.g. "March 2024 · Screenshots"
+    private var scopeText: String? {
+        let parts = [
+            model.filter.month.map { Format.month($0.date(calendar: .current)) },
+            model.filter.albumName,
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     private var emptyText: String {
         #if DEBUG
         if container.settings.testMode {
@@ -190,6 +292,39 @@ struct SwipeView: View {
         let testMode: Bool
     }
 }
+
+/// The stack is empty only because of the filter.
+private struct FilteredOutView: View {
+    let month: MonthKey?
+    let onPickMonth: () -> Void
+    let onClear: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(month.map { "\(Format.month($0.date(calendar: .current))) is done 🎉" } ?? "Nothing left for this filter")
+                .font(.title2.bold())
+                .multilineTextAlignment(.center)
+            Text("There are more photos outside this filter.")
+                .font(.callout)
+                .foregroundStyle(Theme.secondaryText)
+                .multilineTextAlignment(.center)
+            Button(action: onPickMonth) {
+                Text("Pick another month")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 24)
+                    .frame(minHeight: 52)
+                    .background(Theme.violet, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 12)
+            Button("Show everything", action: onClear)
+                .frame(minHeight: 48)
+        }
+        .padding(24)
+    }
+}
+
 
 // MARK: - Buttons
 

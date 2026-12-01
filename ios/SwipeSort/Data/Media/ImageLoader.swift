@@ -1,3 +1,4 @@
+import AVFoundation
 import Photos
 import UIKit
 
@@ -55,6 +56,26 @@ final class ImageLoader {
 
     func stopCaching() {
         manager.stopCachingImagesForAllAssets()
+    }
+
+    /// A playable video, local copy first; only if it isn't on the phone may Photos download it (D4).
+    func playerItem(for id: String) async -> AVPlayerItem? {
+        if let local = await Self.requestPlayerItem(id: id, network: false).item { return local }
+        return await Self.requestPlayerItem(id: id, network: true).item
+    }
+
+    private nonisolated static func requestPlayerItem(id: String, network: Bool) async -> PlayerItemBox {
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
+            return PlayerItemBox(item: nil)
+        }
+        let options = PHVideoRequestOptions()
+        options.isNetworkAccessAllowed = network
+        options.deliveryMode = .automatic
+        return await withCheckedContinuation { continuation in
+            PHImageManager.default().requestPlayerItem(forVideo: asset, options: options) { item, _ in
+                continuation.resume(returning: PlayerItemBox(item: item))
+            }
+        }
     }
 
     // MARK: - Private
@@ -125,6 +146,12 @@ final class ImageLoader {
             }
         }
     }
+}
+
+/// Carries a video player item from PhotoKit's background queue to the app.
+private nonisolated final class PlayerItemBox: @unchecked Sendable {
+    let item: AVPlayerItem?
+    init(item: AVPlayerItem?) { self.item = item }
 }
 
 /// One image being loaded (main thread only).
