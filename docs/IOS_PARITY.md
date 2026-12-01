@@ -116,6 +116,8 @@ Owner review: ☑ reviewed 2026-12-01. Decisions: D1 add-only · D2 read size ("
 | Reset reviewed photos (with confirmation) | Same | same | |
 | Stats (all time): Reviewed, Kept, Deleted, Moved, Space freed | Same ("Moved" = "Added to album" if D1 = add-only) | same | |
 | Debug "Seed 40 test photos" (debug builds only) | Same, `#if DEBUG`, saved into an album "SwipeSortTest" with real dates | same | |
+| — | DEBUG only: **"Test mode: only show SwipeSortTest album"** switch; an orange label on the main screen while it's on | adapted (new) | Owner's request: keeps real photos out of the app while testing on the owner's own iPhone. Not in Release builds. |
+| Empty library text "…or open Settings (top left) to add test photos." | Release: "Take a few photos with the camera, then come back." (the test-photo hint only in debug builds) | adapted | Release builds have no test-photo tool to point to. |
 | About: version + privacy text | Same | same | |
 
 ## 9. Data stored on the phone

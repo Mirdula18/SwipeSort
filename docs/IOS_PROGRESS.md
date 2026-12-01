@@ -22,7 +22,14 @@ Repo on this Mac: `/Users/sathyasheela/mir projects/SwipeSort` (not the default 
   - [x] Apple ID added in Xcode (Personal Team "Mirdula R"); iPhone 13 Pro Max paired, Developer Mode on
   - [x] Empty app runs on the iPhone (owner trusted the developer certificate in VPN & Device Management)
   - [x] First iOS commit
-- [ ] **I1 — Skeleton, permission, library loading**
+- [x] **I1 — Skeleton, permission, library loading** (done 2026-12-01, owner confirmed on the iPhone)
+  - [x] Theme (Android colours, follows system light/dark), NavigationStack, `AppContainer`, SwiftData models (ReviewedItem, PendingAction, CreatedAlbum, DeletedLog, SizeCache), `SettingsStore` (UserDefaults)
+  - [x] Welcome screen with gesture legend, "Nothing is deleted…", iCloud warning; Full / Limited (banner + Change → iOS picker) / Denied (Open Settings); re-checked when the app comes back to the front
+  - [x] `MediaRepository` / `PhotoLibraryReader`: metadata only, off the main thread; `PHPhotoLibraryChangeObserver`; prune of missing ids at launch (full access only)
+  - [x] `ImageLoader`: local copy first, iCloud download only when needed (D4)
+  - [x] DEBUG only: "Seed 40 test photos" (album SwipeSortTest, dated 5 days apart) and "Test mode: only show SwipeSortTest album". Checked: the Release build contains neither.
+  - [x] Temporary screen "N photos found" + newest photo
+  - [x] 0 warnings; 1 placeholder test passes; tried in the Simulator; installed on the iPhone
 - [ ] **I2 — Swipe stack, keep/delete queue, undo**
 - [ ] **I3 — Touch-and-hold album picker**
 - [ ] **I4 — Review & apply**
@@ -50,3 +57,4 @@ Repo on this Mac: `/Users/sathyasheela/mir projects/SwipeSort` (not the default 
 - 2026-12-01 — Owner asked Claude to create the Xcode project instead of using the wizard; Claude wrote `ios/SwipeSort.xcodeproj` by hand. Builds with 0 warnings, test passes, runs on the Simulator.
 - 2026-12-01 — `.xcodeproj` files open in VS Code by default on this Mac; open the project with `open -a Xcode ios/SwipeSort.xcodeproj` (or Xcode → Open Existing Project).
 - 2026-12-01 — Owner added the Apple ID, paired the iPhone 13 Pro Max, turned on Developer Mode and ran the app from Xcode. **I0 done.** Waiting for "next" before I1.
+- 2026-12-01 — I1 built, tried in the Simulator, installed on the iPhone; owner said "next". Committed.
