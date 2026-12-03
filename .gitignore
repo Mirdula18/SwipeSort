@@ -36,3 +36,9 @@ DerivedData/
 
 # macOS
 .DS_Store
+
+# PC app build output
+desktop/bin/
+desktop/obj/
+release/*.exe
+release/*.zip
