@@ -46,7 +46,7 @@ namespace SwipeSortDesktop
         static readonly HashSet<string> Images = Set(".jpg .jpeg .jfif .png .gif .bmp .tif .tiff .ico .webp .heic .heif .avif .dng .jxr");
         static readonly HashSet<string> Videos = Set(".mp4 .m4v .mov .wmv .avi .mkv .webm .3gp .3g2 .mpg .mpeg .mts .m2ts .ts .flv");
         static readonly HashSet<string> Audio = Set(".mp3 .wav .wma .m4a .aac .flac .ogg .opus .amr .mid .midi");
-        static readonly HashSet<string> Texts = Set(".txt .md .log .csv .tsv .json .xml .yml .yaml .ini .cfg .conf .html .htm .css .js .py .java .kt .kts .cs .c .cpp .h .hpp .bat .cmd .ps1 .sh .sql .srt .vtt .properties .gradle .toml");
+        static readonly HashSet<string> Texts = Set(".txt .md .log .csv .tsv .json .xml .yml .yaml .ini .cfg .conf .html .htm .css .js .py .java .kt .kts .cs .c .cpp .h .hpp .bat .cmd .ps1 .sh .sql .srt .vtt .properties .gradle .toml .ipynb .r .rb .go .rs .swift .php .vue .tsx .jsx .scss .env .gitignore");
         static readonly HashSet<string> Docs = Set(".pdf .doc .docx .docm .dot .dotx .xls .xlsx .xlsm .ppt .pptx .pptm .pps .ppsx .rtf .odt .ods .odp .epub .xps .oxps .vsdx .msg .eml");
 
         static HashSet<string> Set(string list)
@@ -160,8 +160,11 @@ namespace SwipeSortDesktop
         {
             get
             {
-                string dir = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SwipeSortDesktop");
+                // SWIPESORT_DATA (testing only) points the app at a separate data folder.
+                string dir = Environment.GetEnvironmentVariable("SWIPESORT_DATA");
+                if (string.IsNullOrEmpty(dir))
+                    dir = System.IO.Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SwipeSortDesktop");
                 Directory.CreateDirectory(dir);
                 return dir;
             }

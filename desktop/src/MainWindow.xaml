@@ -43,7 +43,9 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <MediaElement x:Name="Media" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"/>
+                    <!-- Two players: one shows the current video, the other quietly opens the next one. -->
+                    <MediaElement x:Name="MediaA" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"/>
+                    <MediaElement x:Name="MediaB" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform" Visibility="Hidden"/>
                     <TextBlock x:Name="AudioIcon" Text="♪" FontSize="140" Foreground="{StaticResource Accent}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                     <DockPanel Grid.Row="1" Margin="14,6,14,10">
@@ -60,8 +62,13 @@
                          FontFamily="Consolas" FontSize="13" Background="{StaticResource CardBg}" BorderThickness="0"
                          Padding="16" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
 
-                <!-- Windows' own previewer (PDF, Word, Excel, PowerPoint...) is placed in here by the code. -->
-                <Border x:Name="DocArea" Visibility="Collapsed" Margin="6"/>
+                <!-- Readable view of Word / PowerPoint files. -->
+                <FlowDocumentScrollViewer x:Name="DocView" Visibility="Collapsed" Focusable="False" IsToolBarVisible="False"
+                                          VerticalScrollBarVisibility="Auto" Background="{StaticResource CardBg}"/>
+
+                <!-- Windows' own previewers (PDF...) are placed in here by the code: one shows the current
+                     file, the other loads the next one out of sight. -->
+                <Grid x:Name="DocArea" Margin="6"/>
 
                 <StackPanel x:Name="FallbackPanel" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560">
                     <Image x:Name="FallbackImage" MaxWidth="320" MaxHeight="320" Stretch="Uniform" Margin="0,0,0,16"/>

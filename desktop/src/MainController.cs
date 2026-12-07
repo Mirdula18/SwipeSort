@@ -33,27 +33,19 @@ namespace SwipeSortDesktop
     {
         public readonly Window Window;
 
-        // Screen parts (from MainWindow.xaml).
-        readonly Button openButton, reviewButton, menuButton, playButton, muteButton, fallbackOpen, messageButton;
+        // Screen parts (from MainWindow.xaml). The file itself is shown by the Viewer.
+        readonly Button openButton, reviewButton, menuButton, fallbackOpen, messageButton;
         readonly Button deleteButton, undoButton, skipButton, moveButton, keepButton, openFileButton;
-        readonly TextBlock folderText, leftText, audioIcon, timeText, fallbackText, loadingText;
-        readonly TextBlock messageTitle, messageBody, stampText, nameText, detailText, counterText;
+        readonly TextBlock folderText, leftText, messageTitle, messageBody, stampText, nameText, detailText, counterText;
         readonly CheckBox subfoldersCheck;
         readonly ComboBox typeCombo, orderCombo, monthCombo;
-        readonly Grid stage, mediaPanel;
-        readonly Image imageView, fallbackImage;
-        readonly MediaElement media;
-        readonly Slider seekSlider;
-        readonly TextBox textView;
-        readonly Border docArea, stamp;
-        readonly StackPanel fallbackPanel, messagePanel;
-        readonly System.Windows.Forms.Panel docPanel;
+        readonly Grid stage;
+        readonly Border stamp;
+        readonly StackPanel messagePanel;
         readonly TranslateTransform shift = new TranslateTransform();
 
         readonly Store store = new Store();
-        readonly PreviewHost preview = new PreviewHost();
-        readonly ImageCache images = new ImageCache();
-        readonly DispatcherTimer mediaTimer;
+        readonly Viewer viewer;
 
         string root;
         List<FileEntry> all = new List<FileEntry>();
@@ -61,8 +53,7 @@ namespace SwipeSortDesktop
         List<FileEntry> deck = new List<FileEntry>();
         readonly List<UndoEntry> undo = new List<UndoEntry>();
         FileEntry current;
-        bool busy, scanning, suppressEvents, updatingSlider, muted;
-        int showToken;
+        bool busy, scanning, suppressEvents;
         int sessionKept, sessionDeleted, sessionMoved;
         readonly int randomSeed = Environment.TickCount;
         Action messageAction;
@@ -73,8 +64,6 @@ namespace SwipeSortDesktop
             openButton = Find<Button>("OpenButton");
             reviewButton = Find<Button>("ReviewButton");
             menuButton = Find<Button>("MenuButton");
-            playButton = Find<Button>("PlayButton");
-            muteButton = Find<Button>("MuteButton");
             fallbackOpen = Find<Button>("FallbackOpen");
             messageButton = Find<Button>("MessageButton");
             deleteButton = Find<Button>("DeleteButton");
@@ -85,10 +74,6 @@ namespace SwipeSortDesktop
             openFileButton = Find<Button>("OpenFileButton");
             folderText = Find<TextBlock>("FolderText");
             leftText = Find<TextBlock>("LeftText");
-            audioIcon = Find<TextBlock>("AudioIcon");
-            timeText = Find<TextBlock>("TimeText");
-            fallbackText = Find<TextBlock>("FallbackText");
-            loadingText = Find<TextBlock>("LoadingText");
             messageTitle = Find<TextBlock>("MessageTitle");
             messageBody = Find<TextBlock>("MessageBody");
             stampText = Find<TextBlock>("StampText");
@@ -100,27 +85,13 @@ namespace SwipeSortDesktop
             orderCombo = Find<ComboBox>("OrderCombo");
             monthCombo = Find<ComboBox>("MonthCombo");
             stage = Find<Grid>("Stage");
-            mediaPanel = Find<Grid>("MediaPanel");
-            imageView = Find<Image>("ImageView");
-            fallbackImage = Find<Image>("FallbackImage");
-            media = Find<MediaElement>("Media");
-            seekSlider = Find<Slider>("SeekSlider");
-            textView = Find<TextBox>("TextView");
-            docArea = Find<Border>("DocArea");
             stamp = Find<Border>("Stamp");
-            fallbackPanel = Find<StackPanel>("FallbackPanel");
             messagePanel = Find<StackPanel>("MessagePanel");
 
             Window.Icon = Xaml.AppIcon();
             stage.RenderTransform = shift;
 
-            // Windows' own previewers draw into this (a classic Windows panel inside the WPF window).
-            docPanel = new System.Windows.Forms.Panel { BackColor = System.Drawing.Color.FromArgb(21, 21, 27) };
-            docPanel.Resize += (s, e) => preview.Resize(docPanel);
-            docArea.Child = new WindowsFormsHost { Child = docPanel };
-
-            mediaTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-            mediaTimer.Tick += (s, e) => UpdateMediaPosition();
+            viewer = new Viewer(Window);
 
             FillCombo(typeCombo, "All files", "Photos", "Videos", "Audio", "Documents", "Other");
             FillCombo(orderCombo, "Newest first", "Oldest first", "Largest first", "Name A–Z", "Random");
@@ -160,8 +131,7 @@ namespace SwipeSortDesktop
             Window.PreviewKeyDown += OnKey;
             Window.Closing += (s, e) =>
             {
-                preview.Unload();
-                StopMedia();
+                viewer.Shutdown();
             };
             // Clicking anywhere in the app (outside a document preview) takes the keyboard back.
             Window.PreviewMouseDown += (s, e) => TakeKeyboardBack();
@@ -181,8 +151,6 @@ namespace SwipeSortDesktop
             {
                 if (messageAction != null) messageAction();
             };
-            playButton.Click += (s, e) => TogglePlay();
-            muteButton.Click += (s, e) => ToggleMute();
 
             subfoldersCheck.Click += (s, e) =>
             {
@@ -211,35 +179,10 @@ namespace SwipeSortDesktop
                 FocusApp();
             };
 
-            media.MediaOpened += (s, e) =>
-            {
-                if (media.NaturalDuration.HasTimeSpan)
-                {
-                    updatingSlider = true;
-                    seekSlider.Maximum = Math.Max(0.1, media.NaturalDuration.TimeSpan.TotalSeconds);
-                    updatingSlider = false;
-                }
-                UpdateMediaPosition();
-            };
-            media.MediaEnded += (s, e) =>
-            {
-                media.Pause();
-                media.Position = TimeSpan.Zero;
-                playButton.Content = "▶";
-                UpdateMediaPosition();
-            };
-            media.MediaFailed += (s, e) =>
-            {
-                FileEntry f = current;
-                StopMedia();
-                mediaPanel.Visibility = Visibility.Collapsed;
-                if (f != null) ShowDocOrFallback(f, showToken, "Windows can't play this file inside the app.");
-            };
-            seekSlider.ValueChanged += (s, e) =>
-            {
-                if (!updatingSlider) media.Position = TimeSpan.FromSeconds(seekSlider.Value);
-            };
         }
+
+        // =================================================================================
+        // Keyboard        }
 
         // =================================================================================
         // Keyboard
@@ -277,10 +220,10 @@ namespace SwipeSortDesktop
                     Undo();
                     break;
                 case Key.Space:
-                    TogglePlay();
+                    viewer.TogglePlay();
                     break;
                 case Key.M:
-                    ToggleMute();
+                    viewer.ToggleMute();
                     break;
                 case Key.Enter:
                     OpenExternally();
@@ -313,10 +256,7 @@ namespace SwipeSortDesktop
         /** A document preview (another program) may have taken the keyboard: give it back to the app. */
         void TakeKeyboardBack()
         {
-            if (!preview.IsOpen) return;
-            IntPtr hwnd = new WindowInteropHelper(Window).Handle;
-            if (hwnd != IntPtr.Zero) Win32.SetFocus(hwnd);
-            FocusApp();
+            viewer.TakeKeyboardBack();
         }
 
         // =================================================================================
@@ -504,9 +444,8 @@ namespace SwipeSortDesktop
         void AnimateOut(char action, Action done)
         {
             busy = true;
-            docArea.Visibility = Visibility.Collapsed;   // the document preview can't slide; hide it first
-            preview.Unload();
-            if (media.Source != null) media.Pause();
+            viewer.HidePreview();   // the document preview can't slide; hide it first
+            viewer.PauseMedia();
 
             string label;
             Brush brush;
@@ -522,9 +461,9 @@ namespace SwipeSortDesktop
             stamp.BorderBrush = brush;
             stamp.Visibility = Visibility.Visible;
 
-            var anim = new DoubleAnimation(0, to, new Duration(TimeSpan.FromMilliseconds(190)))
+            var anim = new DoubleAnimation(0, to, new Duration(TimeSpan.FromMilliseconds(160)))
             {
-                BeginTime = TimeSpan.FromMilliseconds(70),
+                BeginTime = TimeSpan.FromMilliseconds(40),
                 EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn },
             };
             anim.Completed += (s, e) =>
@@ -546,18 +485,13 @@ namespace SwipeSortDesktop
 
         void ClearViewer()
         {
-            preview.Unload();
-            StopMedia();
-            imageView.Source = null;
-            textView.Text = "";
-            fallbackImage.Source = null;
-            foreach (UIElement e in new UIElement[] { imageView, mediaPanel, textView, docArea, fallbackPanel, loadingText, messagePanel })
-                e.Visibility = Visibility.Collapsed;
+            viewer.Clear();
+            messagePanel.Visibility = Visibility.Collapsed;
         }
 
-        async void ShowCurrent()
+        /** Shows the top file of the stack, and gets the next few ready in the background. */
+        void ShowCurrent()
         {
-            int token = ++showToken;
             ClearViewer();
             current = deck.Count > 0 ? deck[0] : null;
             UpdateInfo();
@@ -567,193 +501,13 @@ namespace SwipeSortDesktop
                 ShowEmptyState();
                 return;
             }
-
-            // Start decoding the next photos now, so they appear instantly.
-            images.KeepOnly(deck.Take(4).Where(x => x.Kind == Kind.Image).Select(x => x.Path));
-
-            FileEntry f = current;
-            switch (f.Kind)
-            {
-                case Kind.Image:
-                    loadingText.Text = "Loading…";
-                    loadingText.Visibility = Visibility.Visible;
-                    BitmapSource bmp = null;
-                    try
-                    {
-                        bmp = await images.Get(f.Path);
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Write("Image decode failed for " + f.Path + ": " + ex.Message);
-                    }
-                    if (token != showToken) return;
-                    loadingText.Visibility = Visibility.Collapsed;
-                    if (bmp != null)
-                    {
-                        imageView.Source = bmp;
-                        imageView.Visibility = Visibility.Visible;
-                    }
-                    else
-                    {
-                        ShowDocOrFallback(f, token, "This picture can't be shown here.");
-                    }
-                    break;
-
-                case Kind.Video:
-                case Kind.Audio:
-                    ShowMedia(f);
-                    break;
-
-                case Kind.Text:
-                    loadingText.Text = "Loading…";
-                    loadingText.Visibility = Visibility.Visible;
-                    string text = await Task.Run(() => ReadText(f.Path));
-                    if (token != showToken) return;
-                    loadingText.Visibility = Visibility.Collapsed;
-                    textView.Text = text;
-                    textView.ScrollToHome();
-                    textView.Visibility = Visibility.Visible;
-                    break;
-
-                default:
-                    ShowDocOrFallback(f, token, null);
-                    break;
-            }
+            viewer.Show(current);
+            viewer.Prefetch(current, deck.Skip(1));
         }
-
-        /** PDF, Word, Excel... through Windows' own previewer; otherwise a big icon and "Open". */
-        void ShowDocOrFallback(FileEntry f, int token, string reason)
-        {
-            if (PreviewHost.FindHandler(f.Ext) == null)
-            {
-                ShowFallback(f, reason);
-                return;
-            }
-            loadingText.Text = "Loading preview…";
-            loadingText.Visibility = Visibility.Visible;
-            // Let "Loading preview…" appear before the (sometimes slow) previewer starts.
-            Window.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
-            {
-                if (token != showToken) return;
-                docArea.Visibility = Visibility.Visible;
-                Window.UpdateLayout();
-                bool ok = preview.Open(f.Path, docPanel);
-                if (token != showToken)
-                {
-                    preview.Unload();
-                    return;
-                }
-                loadingText.Visibility = Visibility.Collapsed;
-                if (ok)
-                {
-                    TakeKeyboardBack();
-                }
-                else
-                {
-                    docArea.Visibility = Visibility.Collapsed;
-                    ShowFallback(f, reason ?? "The preview for this file didn't load.");
-                }
-            }));
-        }
-
-        void ShowFallback(FileEntry f, string reason)
-        {
-            loadingText.Visibility = Visibility.Collapsed;
-            fallbackImage.Source = ShellThumb.Get(f.Path, 256);
-            fallbackText.Text = (reason ?? "No preview for " + (f.Ext.Length > 0 ? f.Ext.ToUpperInvariant().TrimStart('.') : "these") + " files.") +
-                                "\nPress Enter to open it in its own app.";
-            fallbackPanel.Visibility = Visibility.Visible;
-        }
-
-        static string ReadText(string path)
-        {
-            try
-            {
-                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                using (var reader = new StreamReader(fs, Encoding.UTF8, true))
-                {
-                    var buffer = new char[400000];
-                    int n = reader.ReadBlock(buffer, 0, buffer.Length);
-                    string s = new string(buffer, 0, n);
-                    if (!reader.EndOfStream) s += "\n\n… (the file is longer — press Enter to open all of it)";
-                    return s;
-                }
-            }
-            catch (Exception ex)
-            {
-                return "Could not read this file: " + ex.Message;
-            }
-        }
-
-        void ShowMedia(FileEntry f)
-        {
-            mediaPanel.Visibility = Visibility.Visible;
-            audioIcon.Visibility = f.Kind == Kind.Audio ? Visibility.Visible : Visibility.Collapsed;
-            updatingSlider = true;
-            seekSlider.Value = 0;
-            seekSlider.Maximum = 1;
-            updatingSlider = false;
-            media.IsMuted = muted;
-            media.Source = FileUri(f.Path);
-            media.Play();
-            playButton.Content = "⏸";
-            mediaTimer.Start();
-        }
-
-        static Uri FileUri(string path)
-        {
-            // UriBuilder escapes characters like '#' that would otherwise break the path.
-            return new UriBuilder { Scheme = Uri.UriSchemeFile, Host = "", Path = path }.Uri;
-        }
-
-        void StopMedia()
-        {
-            mediaTimer.Stop();
-            if (media.Source != null)
-            {
-                media.Stop();
-                media.Close();
-                media.Source = null;   // lets go of the file
-            }
-        }
-
-        void TogglePlay()
-        {
-            if (media.Source == null || mediaPanel.Visibility != Visibility.Visible) return;
-            if ((string)playButton.Content == "⏸")
-            {
-                media.Pause();
-                playButton.Content = "▶";
-            }
-            else
-            {
-                media.Play();
-                playButton.Content = "⏸";
-            }
-        }
-
-        void ToggleMute()
-        {
-            muted = !muted;
-            media.IsMuted = muted;
-            muteButton.Content = muted ? "🔇" : "🔊";
-        }
-
-        void UpdateMediaPosition()
-        {
-            if (media.Source == null) return;
-            TimeSpan pos = media.Position;
-            TimeSpan total = media.NaturalDuration.HasTimeSpan ? media.NaturalDuration.TimeSpan : TimeSpan.Zero;
-            updatingSlider = true;
-            seekSlider.Value = Math.Min(seekSlider.Maximum, pos.TotalSeconds);
-            updatingSlider = false;
-            timeText.Text = Fmt.Time(pos) + " / " + Fmt.Time(total);
-        }
-
         void OpenExternally()
         {
             if (current == null) return;
-            if (media.Source != null && (string)playButton.Content == "⏸") TogglePlay();
+            viewer.PauseMedia();
             try
             {
                 Process.Start(new ProcessStartInfo(current.Path) { UseShellExecute = true });
@@ -782,9 +536,9 @@ namespace SwipeSortDesktop
             detailText.Text = FileTypes.Label(f.Kind) + "  ·  " + Fmt.Size(f.Size) + "  ·  " +
                               f.Modified.ToString("d MMM yyyy, HH:mm", CultureInfo.CurrentCulture) + "  ·  " +
                               Fmt.Relative(f.Folder, root);
-            counterText.Text = f.Kind == Kind.Document || f.Kind == Kind.Other
-                ? "If the keys stop working, click this bar"
-                : "";
+            // Only Windows' own previewers (PDF...) can take the keyboard away.
+            bool usesPreviewer = (f.Kind == Kind.Document || f.Kind == Kind.Other) && !OfficeReader.CanRead(f.Ext) && PreviewHost.HasUsableHandler(f.Ext);
+            counterText.Text = usesPreviewer ? "If the keys stop working, click this bar" : "";
         }
 
         void UpdateButtons()
@@ -876,16 +630,11 @@ namespace SwipeSortDesktop
         void OpenMovePicker()
         {
             if (busy || current == null || scanning) return;
-            if (media.Source != null && (string)playButton.Content == "⏸") TogglePlay();
-            docArea.Visibility = Visibility.Collapsed;   // the picker window must not be hidden behind it
+            viewer.PauseMedia();
             var picker = new MovePicker(Window, root, folders, store.RecentFolders, current.Folder);
             string target = picker.ShowDialog();
             FocusApp();
-            if (target == null)
-            {
-                if (preview.IsOpen) docArea.Visibility = Visibility.Visible;
-                return;
-            }
+            if (target == null) return;
             store.AddRecentFolder(target);
             Act('M', target);
         }
@@ -893,7 +642,7 @@ namespace SwipeSortDesktop
         void OpenReview()
         {
             if (busy || scanning) return;
-            docArea.Visibility = Visibility.Collapsed;
+            viewer.PauseMedia();
             var review = new ReviewWindow(Window, store, root);
             review.ShowDialog();
             FocusApp();
@@ -908,7 +657,6 @@ namespace SwipeSortDesktop
             }
             else
             {
-                if (preview.IsOpen) docArea.Visibility = Visibility.Visible;
                 UpdateButtons();
             }
         }
@@ -940,7 +688,7 @@ namespace SwipeSortDesktop
         }
 
         /** Carries out the queue after one confirmation: moves first, then deletes to the Recycle Bin. */
-        void ApplyQueue()
+        async void ApplyQueue()
         {
             var items = store.Queue.ToList();
             if (items.Count == 0) return;
@@ -962,14 +710,13 @@ namespace SwipeSortDesktop
                     MessageBoxResult.No) != MessageBoxResult.Yes)
             {
                 UpdateButtons();
-                if (preview.IsOpen) docArea.Visibility = Visibility.Visible;
                 return;
             }
 
-            // Let go of every file the app has open.
-            ClearViewer();
-            images.Clear();
+            // Let go of every file the app has open (previews included) before touching them.
             Window.Cursor = Cursors.Wait;
+            messagePanel.Visibility = Visibility.Collapsed;
+            await viewer.ReleaseAll();
 
             int moved = 0, deleted = 0;
             long freed = 0;

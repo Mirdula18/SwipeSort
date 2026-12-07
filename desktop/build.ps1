@@ -61,7 +61,7 @@ function Ref($name) {
 }
 $refs = "PresentationCore.dll", "PresentationFramework.dll", "WindowsBase.dll", "System.Xaml.dll",
         "WindowsFormsIntegration.dll", "System.Windows.Forms.dll", "System.Drawing.dll",
-        "Microsoft.VisualBasic.dll", "System.dll", "System.Core.dll", "System.Xml.dll" | ForEach-Object { "/reference:" + (Ref $_) }
+        "Microsoft.VisualBasic.dll", "System.dll", "System.Core.dll", "System.Xml.dll", "System.Xml.Linq.dll", "System.IO.Compression.dll" | ForEach-Object { "/reference:" + (Ref $_) }
 
 $cscArgs = @("/nologo", "/target:winexe", "/platform:anycpu", "/optimize+", "/warn:4", "/utf8output",
              "/codepage:65001", "/out:$(Join-Path $bin 'SwipeSort.exe')")

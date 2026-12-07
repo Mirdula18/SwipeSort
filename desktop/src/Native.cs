@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace SwipeSortDesktop
@@ -66,8 +68,46 @@ namespace SwipeSortDesktop
         void Initialize(IntPtr psi, uint grfMode);
     }
 
+    [ComImport, Guid("fc4801a3-2ba9-11cf-a229-00aa003d7352"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IObjectWithSite
+    {
+        void SetSite([MarshalAs(UnmanagedType.IUnknown)] object pUnkSite);
+        void GetSite(ref Guid riid, out IntPtr ppvSite);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct PREVIEWHANDLERFRAMEINFO
+    {
+        public IntPtr haccel;
+        public uint cAccelEntries;
+    }
+
+    [ComImport, Guid("fec87aaf-35f9-447a-adb7-20234491401a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPreviewHandlerFrame
+    {
+        [PreserveSig] int GetWindowContext(out PREVIEWHANDLERFRAMEINFO pinfo);
+        [PreserveSig] int TranslateAccelerator(ref MSG pmsg);
+    }
+
+    /** What File Explorer hands to a previewer as its "frame". Some previewers (Office) want one. */
+    [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
+    class PreviewFrame : IPreviewHandlerFrame
+    {
+        public int GetWindowContext(out PREVIEWHANDLERFRAMEINFO pinfo)
+        {
+            pinfo = new PREVIEWHANDLERFRAMEINFO();
+            return 0;
+        }
+
+        public int TranslateAccelerator(ref MSG pmsg)
+        {
+            return 1; // S_FALSE: not handled
+        }
+    }
+
     class PreviewHost
     {
+        static readonly PreviewFrame frame = new PreviewFrame();
         const string PreviewKey = "{8895b1c6-b41f-4c1c-a562-0d564250836f}";
         const uint STGM_READ = 0;
         const uint CLSCTX_INPROC_SERVER = 1;
@@ -94,12 +134,44 @@ namespace SwipeSortDesktop
 
         public bool IsOpen { get { return preview != null; } }
 
+        static readonly Dictionary<Guid, int> failures = new Dictionary<Guid, int>();
+        static readonly HashSet<Guid> worked = new HashSet<Guid>();
+
+        /** True if this file type has a previewer that hasn't kept failing in this app. */
+        public static bool HasUsableHandler(string ext)
+        {
+            Guid? g = FindHandler(ext);
+            if (g == null) return false;
+            lock (failures)
+            {
+                int n;
+                return worked.Contains(g.Value) || !failures.TryGetValue(g.Value, out n) || n < 2;
+            }
+        }
+
+        static void Remember(Guid clsid, bool ok)
+        {
+            lock (failures)
+            {
+                if (ok) worked.Add(clsid);
+                else
+                {
+                    int n;
+                    failures.TryGetValue(clsid, out n);
+                    failures[clsid] = n + 1;
+                }
+            }
+        }
+
         /** The previewer registered for this file type on this PC, if any. */
         public static Guid? FindHandler(string ext)
         {
             if (string.IsNullOrEmpty(ext)) return null;
             Guid? found;
-            if (cache.TryGetValue(ext, out found)) return found;
+            lock (cache)
+            {
+                if (cache.TryGetValue(ext, out found)) return found;
+            }
 
             var keys = new List<string>();
             keys.Add(ext + "\\shellex\\" + PreviewKey);
@@ -123,7 +195,7 @@ namespace SwipeSortDesktop
                     break;
                 }
             }
-            cache[ext] = found;
+            lock (cache) cache[ext] = found;
             return found;
         }
 
@@ -148,68 +220,93 @@ namespace SwipeSortDesktop
             { ".pdf", new Guid("3A84F9C2-6164-485C-A7D9-4B27F8AC009E") },   // Microsoft PDF Previewer (Edge)
         };
 
-        /** Shows [path] inside [host]. Returns false if there is no previewer or it failed. */
-        public bool Open(string path, System.Windows.Forms.Control host)
+        /**
+         * Shows [path] inside the window [hwnd] (size [rect]). Returns false if there is no previewer
+         * or it failed. Runs on the preview worker thread, never on the screen's thread.
+         */
+        public bool Open(string path, IntPtr hwnd, RECT rect)
         {
             string ext = Path.GetExtension(path);
             Guid? clsid = FindHandler(ext);
             if (clsid == null) return false;
-            if (OpenWith(clsid.Value, path, host)) return true;
+            if (OpenWith(clsid.Value, path, hwnd, rect)) { Remember(clsid.Value, true); return true; }
             Guid backup;
             if (Backups.TryGetValue(ext, out backup) && backup != clsid.Value)
             {
                 Log.Write("Trying the Windows previewer for " + ext);
-                return OpenWith(backup, path, host);
+                if (OpenWith(backup, path, hwnd, rect)) return true;
             }
+            Remember(clsid.Value, false);
             return false;
         }
 
-        bool OpenWith(Guid clsid, string path, System.Windows.Forms.Control host)
-        {
-            Unload();
-            object obj = Create(clsid);
-            if (obj == null) return false;
-            try
-            {
-                var withFile = obj as IInitializeWithFile;
-                var withItem = obj as IInitializeWithItem;
-                var withStream = obj as IInitializeWithStream;
-                if (withFile != null)
-                {
-                    withFile.Initialize(path, STGM_READ);
-                }
-                else if (withItem != null)
-                {
-                    Guid iid = IID_IShellItem;
-                    if (SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out shellItem) != 0) throw new IOException("No shell item");
-                    withItem.Initialize(shellItem, STGM_READ);
-                }
-                else if (withStream != null)
-                {
-                    // STGM_READ | STGM_SHARE_DENY_NONE: other programs can still use the file.
-                    if (SHCreateStreamOnFileEx(path, 0x40, 0, false, IntPtr.Zero, out stream) != 0) throw new IOException("No stream");
-                    withStream.Initialize(stream, STGM_READ);
-                }
-                else
-                {
-                    throw new NotSupportedException("Previewer can't be initialised");
-                }
+        enum InitMode { Stream, File, Item }
 
-                preview = (IPreviewHandler)obj;
-                handler = obj;
-                RECT r = new RECT(host.ClientRectangle);
-                preview.SetWindow(host.Handle, ref r);
-                preview.DoPreview();
-                return true;
-            }
-            catch (Exception ex)
+        /**
+         * Previewers accept the file in up to three ways. Office's Word previewer, for example, only
+         * takes a stream. Try each way the previewer offers (file path first: Adobe draws at the wrong size from a stream),
+         * with a fresh previewer each time.
+         */
+        bool OpenWith(Guid clsid, string path, IntPtr hwnd, RECT rect)
+        {
+            string lastError = "no supported way to open the file";
+            string step = "";
+            foreach (InitMode mode in new[] { InitMode.File, InitMode.Stream, InitMode.Item })
             {
-                Log.Write("Preview failed for " + path + ": " + ex.Message);
-                handler = obj;
                 Unload();
-                return false;
+                object obj = Create(clsid);
+                if (obj == null) return false;
+                bool supported = (mode == InitMode.Stream && obj is IInitializeWithStream)
+                                 || (mode == InitMode.File && obj is IInitializeWithFile)
+                                 || (mode == InitMode.Item && obj is IInitializeWithItem);
+                if (!supported)
+                {
+                    handler = obj;
+                    Unload();
+                    continue;
+                }
+                try
+                {
+                    var started = DateTime.Now;
+                    step = "open file";
+                    handler = obj;
+                    if (mode == InitMode.Stream)
+                    {
+                        // STGM_READ | STGM_SHARE_DENY_NONE: other programs can still use the file.
+                        if (SHCreateStreamOnFileEx(path, 0x40, 0, false, IntPtr.Zero, out stream) != 0) throw new IOException("No stream");
+                        ((IInitializeWithStream)obj).Initialize(stream, STGM_READ);
+                    }
+                    else if (mode == InitMode.File)
+                    {
+                        ((IInitializeWithFile)obj).Initialize(path, STGM_READ);
+                    }
+                    else
+                    {
+                        Guid iid = IID_IShellItem;
+                        if (SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out shellItem) != 0) throw new IOException("No shell item");
+                        ((IInitializeWithItem)obj).Initialize(shellItem, STGM_READ);
+                    }
+                    step = "site";
+                    var withSite = obj as IObjectWithSite;
+                    if (withSite != null) withSite.SetSite(frame);
+                    step = "window";
+                    preview = (IPreviewHandler)obj;
+                    preview.SetWindow(hwnd, ref rect);
+                    step = "show";
+                    preview.DoPreview();
+                    Log.Write("Preview ok (" + mode + ", " + (int)(DateTime.Now - started).TotalMilliseconds + " ms): " + Path.GetFileName(path));
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    lastError = mode + " at " + step + ": 0x" + Marshal.GetHRForException(ex).ToString("X8") + " " + ex.Message;
+                    Unload();
+                }
             }
+            Log.Write("Preview failed for " + path + " (" + lastError + ")");
+            return false;
         }
+
 
         static object Create(Guid clsid)
         {
@@ -221,19 +318,17 @@ namespace SwipeSortDesktop
             return null;
         }
 
-        public void Resize(System.Windows.Forms.Control host)
+        public void Resize(RECT rect)
         {
             if (preview == null) return;
             try
             {
-                RECT r = new RECT(host.ClientRectangle);
-                preview.SetRect(ref r);
+                preview.SetRect(ref rect);
             }
             catch (Exception)
             {
             }
         }
-
         /** Closes the preview and releases the file. */
         public void Unload()
         {
@@ -532,9 +627,81 @@ namespace SwipeSortDesktop
         }
     }
 
+    /**
+     * A background thread that can host Windows previewers and thumbnails (they need a
+     * "single-threaded apartment"). The screen never waits on it, so it never freezes.
+     */
+    class StaWorker
+    {
+        Dispatcher dispatcher;
+
+        public StaWorker(string name)
+        {
+            // Same screen-scaling mode as the thread creating this one (the screen's thread). Without
+            // it, Windows enlarges what previewers draw here (e.g. 125% too big, cut off).
+            IntPtr dpiContext = Win32.CurrentDpiContext();
+            var ready = new ManualResetEvent(false);
+            var thread = new Thread(() =>
+            {
+                Win32.UseDpiContext(dpiContext);
+                dispatcher = Dispatcher.CurrentDispatcher;
+                ready.Set();
+                Dispatcher.Run();
+            });
+            thread.Name = name;
+            thread.IsBackground = true;
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            ready.WaitOne();
+        }
+
+        public Task<T> Run<T>(Func<T> work)
+        {
+            var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            dispatcher.BeginInvoke(new Action(() =>
+            {
+                try { tcs.SetResult(work()); }
+                catch (Exception ex) { tcs.SetException(ex); }
+            }));
+            return tcs.Task;
+        }
+
+        public void Post(Action work)
+        {
+            dispatcher.BeginInvoke(new Action(() =>
+            {
+                try { work(); }
+                catch (Exception ex) { Log.Write(dispatcher.Thread.Name + ": " + ex.Message); }
+            }));
+        }
+
+        public void Stop()
+        {
+            dispatcher.BeginInvokeShutdown(DispatcherPriority.Normal);
+        }
+    }
+
     static class Win32
     {
         [DllImport("user32.dll")]
+        static extern IntPtr GetThreadDpiAwarenessContext();
+
+        [DllImport("user32.dll")]
+        static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+
+        /** The calling thread's screen-scaling mode (Windows 10 1607+; IntPtr.Zero on older Windows). */
+        public static IntPtr CurrentDpiContext()
+        {
+            try { return GetThreadDpiAwarenessContext(); }
+            catch (Exception) { return IntPtr.Zero; }
+        }
+
+        public static void UseDpiContext(IntPtr context)
+        {
+            if (context == IntPtr.Zero) return;
+            try { SetThreadDpiAwarenessContext(context); }
+            catch (Exception) { }
+        }        [DllImport("user32.dll")]
         public static extern IntPtr SetFocus(IntPtr hwnd);
     }
 }

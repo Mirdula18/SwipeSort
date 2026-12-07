@@ -27,9 +27,13 @@ Nothing is deleted or moved while you go through the files. Open **Review** (R),
 
 - Photos (JPG, PNG, GIF, BMP, TIFF, WebP, HEIC if Windows can open it) — turned the right way up.
 - Videos and music that Windows can play (MP4, MOV, WMV, AVI, MKV, MP3, WAV, M4A, …).
-- PDF, Word, Excel, PowerPoint, Visio, e-mails — through the same previewers File Explorer's preview pane uses.
+- Word, Excel and PowerPoint (.docx .xlsx .pptx) — read directly by SwipeSort: the text of documents and slides, the first sheet as a table. Instant.
+- PDF and anything else with a Windows previewer — through the same previewers File Explorer's preview pane uses.
+- Zip files — a list of what's inside.
 - Text and code files.
 - Anything else: its icon and an **Open** button.
+
+While you look at one file, the next few are already loaded in the background (photos, documents, the next two PDFs, the next video), so pressing a key shows the next file straight away.
 
 Top bar: **Include subfolders**, file type, order (newest, oldest, largest, name, random) and **one month** only.
 
