@@ -1,20 +1,26 @@
 package com.mirdula.swipesort.ui.settings
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,10 +46,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -253,6 +264,17 @@ fun SettingsScreen(
                 HorizontalDivider()
             }
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Text(text = "Support SwipeSort", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "SwipeSort is free, with no ads. If it helped you, a coffee keeps the updates coming.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                SupportButton(onClick = { openInBrowser(context, SUPPORT_URL) })
+            }
+            HorizontalDivider()
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Text(text = "About", style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = "SwipeSort $versionName\n\n" +
@@ -263,6 +285,45 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+}
+
+private const val SUPPORT_URL = "https://www.buymeacoffee.com/joedanields"
+
+/**
+ * Opens [url] in the phone's browser. The app itself never goes online (no INTERNET permission):
+ * the browser loads the page and handles the payment.
+ */
+private fun openInBrowser(context: android.content.Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No web browser found on this phone.", Toast.LENGTH_LONG).show()
+    }
+}
+
+/** Same look as the Buy Me a Coffee button (black, white outline and text, Bree-style bold), drawn by the app. */
+@Composable
+private fun SupportButton(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.Black)
+            .border(1.dp, Color.White, RoundedCornerShape(10.dp))
+            .clickable(onClickLabel = "Open the Buy Me a Coffee page", onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = "😇", fontSize = 22.sp)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = "Fuel the next update",
+            color = Color.White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Serif,
+        )
     }
 }
 
