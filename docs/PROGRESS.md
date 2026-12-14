@@ -84,6 +84,17 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
   - [x] Sharing and key-backup instructions: `docs/05_SHARING.md`
   - [ ] Owner confirmed the key backup
   - [ ] Owner tried the release app's screens (Claude could not: the phone was in use, so only start-up and the log were checked)
+- [ ] **UX update — group move + animations** (built 2026-12-14 on the Linux PC; waiting for the owner's test)
+  - [x] Album picker: **"Select more"** → grid of the next photos (up to 300, grouped by day, "Select" per day, Select all / Clear) → "Choose album for N photos" → one album for all of them; one Undo takes the whole group back (`SwipeViewModel.moveGroup`)
+  - [x] Swipe **up** on a card also opens the album picker (blue MOVE stamp while dragging up / while the picker is open)
+  - [x] Animations: undone card flies back in from where it left; group cards fly up together; buttons squash on press and grow while the card is dragged towards them; green/red glow and tint while dragging; stamps grow in; "N left" counter rolls; Review badge bounces; session progress bar; screens cross-fade; All-caught-up screen with pulsing icon and stat tiles that slide in
+  - [x] Card info strip redesigned (gradient over the photo, size chip, folder icon)
+  - [x] Unit tests: 4 new (group candidates, group move + undo, group without the top card, undo marker)
+  - [x] Built on the Linux PC (SDK in `~/Android/Sdk`): compile with 0 errors / 0 warnings, 46 unit tests pass
+  - [x] Installed on the A55 by Claude. The owner chose to UNINSTALL the release app first (its key `swipesort.jks` is only on Windows), so the queue, kept list and Trash list were reset. The app on the phone is now signed with the Linux debug key: installing from Windows later needs an uninstall again (or copy the key to Linux).
+  - [x] Checked by screenshot: card screen, album picker header with "Select more", photo grid with day headers, "Select" a day -> "19 photos" + "2 already here · 17 will move". Nothing was queued or moved by Claude.
+  - [x] Fix after the phone check: empty selection circle had no backing and was invisible on white screenshots
+  - [ ] Owner tried it on the A55
 
 ## Notes
 
@@ -117,3 +128,4 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
 - 2026-11-12 — `optimization { enable = true }` (the wizard's new R8 DSL) fails in AGP 9.2.1 without an experimental flag; the classic `isMinifyEnabled` is used instead.
 - 2026-11-12 — M6 release APK built, installed and committed.
 - Note: plain `java` in PowerShell finds an older Oracle Java 17 first. That is harmless — Gradle uses JAVA_HOME (Android Studio's Java 21).
+- 2026-12-14 — UX update (group move in the album picker, swipe up, animations) built on Linux, installed on the A55 (after uninstalling the release app, owner's choice) and committed. `android/local.properties` on the Linux PC points to `~/Android/Sdk` (Windows copy saved as `local.properties.windows-backup`).

@@ -48,7 +48,15 @@ data class AlbumPickerState(
     val albums: List<Album> = emptyList(),
     /** The last 3 albums used, most recent first. */
     val recent: List<Album> = emptyList(),
+    /**
+     * Photos that can be added to the move ("Select more"): the photo the picker was opened for
+     * first, then the next ones in the stack, in stack order.
+     */
+    val candidates: List<MediaItem> = listOf(item),
 )
+
+/** The card that an undo just brought back, so the stack can animate it back in. */
+data class UndoneCard(val id: Long, val action: Action)
 
 data class SwipeUiState(
     val loading: Boolean = true,
@@ -70,11 +78,15 @@ data class SwipeUiState(
     val filteredOut: Boolean = false,
     /** Albums to choose from in the filter sheet (loaded when the sheet opens). */
     val filterAlbums: List<Album> = emptyList(),
+    /** Set right after an undo (until the next action), for the card's return animation. */
+    val undone: UndoneCard? = null,
+    /** How many photos were kept, queued or moved this session (for the progress bar). */
+    val doneThisSession: Int = 0,
 )
 
 sealed interface SwipeEvent {
-    /** An action was recorded: show the "… · Undo" snackbar. */
-    data class Acted(val action: Action) : SwipeEvent
+    /** An action was recorded for [count] photos: show the "… · Undo" snackbar. */
+    data class Acted(val action: Action, val count: Int = 1) : SwipeEvent
 
     /** An action was undone: hide the snackbar. */
     data object Undone : SwipeEvent
@@ -98,7 +110,8 @@ class SwipeViewModel(
     private val seed: Long = System.nanoTime(),
 ) : ViewModel() {
 
-    private data class Entry(val item: MediaItem, val action: Action)
+    /** One undo step: usually one photo, several for a group move. Items in stack order. */
+    private data class Entry(val items: List<MediaItem>, val action: Action)
 
     /** Everything not yet kept or queued, as last read from the phone (before filtering). */
     private var base: List<MediaItem> = emptyList()
@@ -119,6 +132,7 @@ class SwipeViewModel(
     private var pendingCount = 0
     private var reviewedCount = 0
     private var picker: AlbumPickerState? = null
+    private var undone: UndoneCard? = null
 
     /** Goes up on every action/undo, so a gallery reload that raced with a swipe can be redone. */
     private var mutations = 0
@@ -157,6 +171,7 @@ class SwipeViewModel(
                 if (startedAt == mutations) {
                     base = items
                     removed.clear()
+                    undone = null
                     rebuildDeck()
                     pendingCount = pending
                     reviewedCount = reviewed
@@ -174,70 +189,100 @@ class SwipeViewModel(
     /** Applies [action] to the top card. Called after the card has flown off the screen. */
     fun act(action: Action) {
         val item = deck.removeFirstOrNull() ?: return
-        history.addLast(Entry(item, action))
-        removed += item.id
+        record(listOf(item), action)
+    }
+
+    /**
+     * Group move ("Select more" in the album picker): queues a move into [action]'s album for
+     * every photo in [ids] that is still in the stack. One undo step takes them all back.
+     * Like a single move, nothing is moved until Review -> Apply.
+     */
+    fun moveGroup(ids: Set<Long>, action: Action.Move) {
+        if (ids.isEmpty()) return
+        val items = deck.filter { it.id in ids }
+        if (items.isEmpty()) return
+        deck.removeAll { it.id in ids }
+        record(items, action)
+    }
+
+    /** Stores [action] for [items] (already taken out of the deck) and updates the screen. */
+    private fun record(items: List<MediaItem>, action: Action) {
+        history.addLast(Entry(items, action))
+        items.forEach { removed += it.id }
         mutations++
         picker = null
+        undone = null
         when (action) {
-            Action.Keep -> reviewedCount++
-            Action.Delete, is Action.Move -> pendingCount++
+            Action.Keep -> reviewedCount += items.size
+            Action.Delete, is Action.Move -> pendingCount += items.size
         }
         publish()
-        _events.tryEmit(SwipeEvent.Acted(action))
+        _events.tryEmit(SwipeEvent.Acted(action, items.size))
 
         val time = now()
         viewModelScope.launch {
             dbMutex.withLock {
-                when (action) {
-                    Action.Keep -> reviewedDao.insert(ReviewedItem(item.id, time))
-                    Action.Delete -> pendingDao.insert(
-                        PendingAction(
-                            mediaId = item.id,
-                            action = PENDING_DELETE,
-                            targetAlbumName = null,
-                            targetRelativePath = null,
-                            sizeBytes = item.size,
-                            queuedAt = time,
-                        ),
-                    )
-                    is Action.Move -> pendingDao.insert(
-                        PendingAction(
-                            mediaId = item.id,
-                            action = PENDING_MOVE,
-                            targetAlbumName = action.albumName,
-                            targetRelativePath = action.relativePath,
-                            sizeBytes = item.size,
-                            queuedAt = time,
-                        ),
-                    )
+                for (item in items) {
+                    when (action) {
+                        Action.Keep -> reviewedDao.insert(ReviewedItem(item.id, time))
+                        Action.Delete -> pendingDao.insert(
+                            PendingAction(
+                                mediaId = item.id,
+                                action = PENDING_DELETE,
+                                targetAlbumName = null,
+                                targetRelativePath = null,
+                                sizeBytes = item.size,
+                                queuedAt = time,
+                            ),
+                        )
+                        is Action.Move -> pendingDao.insert(
+                            PendingAction(
+                                mediaId = item.id,
+                                action = PENDING_MOVE,
+                                targetAlbumName = action.albumName,
+                                targetRelativePath = action.relativePath,
+                                sizeBytes = item.size,
+                                queuedAt = time,
+                            ),
+                        )
+                    }
                 }
             }
             if (action is Action.Move) recentAlbums.addRecentAlbumPath(action.relativePath)
         }
     }
 
-    /** Takes back the last action: the card returns to the top and its stored entry is removed. */
+    /**
+     * Takes back the last action: the card (or every card of a group move) returns to the top
+     * and the stored entries are removed.
+     */
     fun undo() {
         val entry = history.removeLastOrNull() ?: return
         mutations++
         picker = null
-        // The card may already be back in the deck (e.g. after "Reset reviewed photos").
-        deck.removeAll { it.id == entry.item.id }
-        deck.addFirst(entry.item)
-        removed -= entry.item.id
-        if (base.none { it.id == entry.item.id }) base = listOf(entry.item) + base
+        val ids = entry.items.mapTo(HashSet()) { it.id }
+        // The cards may already be back in the deck (e.g. after "Reset reviewed photos").
+        deck.removeAll { it.id in ids }
+        deck.addAll(0, entry.items)
+        removed -= ids
+        val missing = entry.items.filter { item -> base.none { it.id == item.id } }
+        if (missing.isNotEmpty()) base = missing + base
         when (entry.action) {
-            Action.Keep -> reviewedCount = (reviewedCount - 1).coerceAtLeast(0)
-            Action.Delete, is Action.Move -> pendingCount = (pendingCount - 1).coerceAtLeast(0)
+            Action.Keep -> reviewedCount = (reviewedCount - entry.items.size).coerceAtLeast(0)
+            Action.Delete, is Action.Move ->
+                pendingCount = (pendingCount - entry.items.size).coerceAtLeast(0)
         }
+        undone = UndoneCard(entry.items.first().id, entry.action)
         publish()
         _events.tryEmit(SwipeEvent.Undone)
 
         viewModelScope.launch {
             dbMutex.withLock {
-                when (entry.action) {
-                    Action.Keep -> reviewedDao.delete(entry.item.id)
-                    Action.Delete, is Action.Move -> pendingDao.delete(entry.item.id)
+                for (item in entry.items) {
+                    when (entry.action) {
+                        Action.Keep -> reviewedDao.delete(item.id)
+                        Action.Delete, is Action.Move -> pendingDao.delete(item.id)
+                    }
                 }
             }
         }
@@ -255,6 +300,7 @@ class SwipeViewModel(
     fun setFilter(newFilter: Filter) {
         if (newFilter == filter) return
         filter = newFilter
+        undone = null
         picker = null
         rebuildDeck()
         publish()
@@ -298,7 +344,7 @@ class SwipeViewModel(
     fun openAlbumPicker() {
         val item = deck.firstOrNull() ?: return
         if (picker?.item?.id == item.id) return
-        picker = AlbumPickerState(item = item)
+        picker = AlbumPickerState(item = item, candidates = deck.take(MAX_GROUP_CANDIDATES))
         publish()
         viewModelScope.launch {
             val deviceAlbums = source.loadAlbums()
@@ -316,7 +362,7 @@ class SwipeViewModel(
 
             // Only if the picker is still open for the same photo.
             if (picker?.item?.id == item.id) {
-                picker = AlbumPickerState(item = item, loading = false, albums = albums, recent = recent)
+                picker = picker?.copy(loading = false, albums = albums, recent = recent)
                 publish()
             }
         }
@@ -354,12 +400,12 @@ class SwipeViewModel(
         var bytes = 0L
         for (entry in history) {
             when (entry.action) {
-                Action.Keep -> kept++
+                Action.Keep -> kept += entry.items.size
                 Action.Delete -> {
-                    toDelete++
-                    bytes += entry.item.size
+                    toDelete += entry.items.size
+                    bytes += entry.items.sumOf { it.size }
                 }
-                is Action.Move -> moved++
+                is Action.Move -> moved += entry.items.size
             }
         }
         _state.value = SwipeUiState(
@@ -374,6 +420,8 @@ class SwipeViewModel(
             filter = filter,
             filteredOut = loaded && deck.isEmpty() && base.size > removed.size,
             filterAlbums = filterAlbums,
+            undone = undone,
+            doneThisSession = kept + toDelete + moved,
         )
     }
 
@@ -381,5 +429,8 @@ class SwipeViewModel(
         const val PENDING_DELETE = "DELETE"
         const val PENDING_MOVE = "MOVE"
         private const val CARDS_EXPOSED = 4
+
+        /** At most this many photos are offered in the album picker's "Select more" grid. */
+        const val MAX_GROUP_CANDIDATES = 300
     }
 }

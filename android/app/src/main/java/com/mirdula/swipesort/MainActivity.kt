@@ -145,6 +145,7 @@ private fun SwipeSortRoot(container: AppContainer) {
                 limitedAccess = access == MediaAccess.LIMITED,
                 hapticsEnabled = hapticsEnabled,
                 onAction = viewModel::act,
+                onMoveGroup = viewModel::moveGroup,
                 onUndo = viewModel::undo,
                 onOpenAlbumPicker = viewModel::openAlbumPicker,
                 onDismissAlbumPicker = viewModel::dismissAlbumPicker,

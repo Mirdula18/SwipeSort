@@ -327,6 +327,70 @@ class SwipeViewModelTest {
         assertEquals(listOf(1L, 2L), vm.state.value.cards.map { it.id })
         assertEquals(2, vm.state.value.remaining)
     }
+
+    @Test
+    fun `album picker offers the top photo and the next ones for a group move`() {
+        gallery.photos(5)
+        val vm = newViewModel()
+        vm.act(Action.Keep) // photo 1 gone
+        vm.openAlbumPicker()
+        assertEquals(listOf(2L, 3L, 4L, 5L), vm.state.value.albumPicker?.candidates?.map { it.id })
+        assertEquals(2L, vm.state.value.albumPicker?.item?.id)
+    }
+
+    @Test
+    fun `group move queues every selected photo and one undo brings them all back`() {
+        gallery.photos(6)
+        val vm = newViewModel()
+        vm.openAlbumPicker()
+
+        vm.moveGroup(setOf(1L, 3L, 4L), Action.Move("Trips", "Pictures/Trips/"))
+
+        assertEquals(listOf(1L, 3L, 4L), pending.rows.map { it.mediaId }.sorted())
+        assertTrue(pending.rows.all { it.action == "MOVE" && it.targetRelativePath == "Pictures/Trips/" })
+        assertNull(vm.state.value.albumPicker)
+        assertEquals(listOf(2L, 5L, 6L), vm.state.value.cards.map { it.id })
+        assertEquals(3, vm.state.value.remaining)
+        assertEquals(3, vm.state.value.pendingCount)
+        assertEquals(3, vm.state.value.session.moved)
+        assertEquals(3, vm.state.value.doneThisSession)
+        assertEquals(listOf("Pictures/Trips/"), recents.paths)
+
+        vm.undo()
+        assertTrue(pending.rows.isEmpty())
+        assertEquals(listOf(1L, 3L, 4L, 2L), vm.state.value.cards.map { it.id })
+        assertEquals(6, vm.state.value.remaining)
+        assertEquals(0, vm.state.value.pendingCount)
+        assertEquals(0, vm.state.value.session.moved)
+        assertEquals(UndoneCard(1L, Action.Move("Trips", "Pictures/Trips/")), vm.state.value.undone)
+    }
+
+    @Test
+    fun `group move without the top card leaves it on top and ignores unknown ids`() {
+        gallery.photos(4)
+        val vm = newViewModel()
+
+        vm.moveGroup(setOf(3L, 99L), Action.Move("Trips", "Pictures/Trips/"))
+
+        assertEquals(listOf(3L), pending.rows.map { it.mediaId })
+        assertEquals(1L, vm.topId())
+        assertEquals(3, vm.state.value.remaining)
+
+        vm.moveGroup(emptySet(), Action.Move("Trips", "Pictures/Trips/"))
+        vm.moveGroup(setOf(99L), Action.Move("Trips", "Pictures/Trips/"))
+        assertEquals(1, pending.rows.size)
+    }
+
+    @Test
+    fun `the next action clears the undo return marker`() {
+        gallery.photos(3)
+        val vm = newViewModel()
+        vm.act(Action.Delete)
+        vm.undo()
+        assertEquals(UndoneCard(1L, Action.Delete), vm.state.value.undone)
+        vm.act(Action.Keep)
+        assertNull(vm.state.value.undone)
+    }
 }
 
 internal fun photo(id: Long) = MediaItem(

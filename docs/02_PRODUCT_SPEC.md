@@ -58,6 +58,7 @@
 | Drag left past 30% *or* fast fling left | **DELETE** (queued): card flies off left. Red "DELETE" stamp. |
 | Release before threshold | Card springs back to centre. |
 | **Touch and hold ~0.45 s without moving (>10 dp)** | Haptic tick, card lifts slightly, **Album picker** opens. |
+| Drag **up** past 20% of the card height (Android) | Same as touch and hold: the card springs back and the **Album picker** opens. Nothing is queued yet. |
 | Tap | Full-screen viewer (pinch to zoom, videos play). |
 
 - Card rotates up to ±12° with the drag. Stamp opacity follows drag distance.
@@ -98,6 +99,7 @@ All albums:
 - **+ New album** → text field + Create. Names: 1–40 characters, no `/ \ : * ? " < > |`, no leading dot, trimmed. If the name already exists, use that album instead of creating a duplicate.
 - Choosing an album → sheet closes, card flies **up**, a **MOVE** action is queued, snackbar "Moved to <Album> · Undo".
 - Dismissing the sheet → card returns to normal; nothing queued.
+- **Select more (Android, group move):** a button in the sheet header opens a grid of the next photos in the stack (up to 300, in stack order, grouped by day; the photo you held is pre-selected and marked "This one"). Tap photos to add or remove them, "Select" on a day header adds the whole day, "Select all" / "Clear" at the top. "Choose album for N photos" goes back to the album list, where the header shows the selected photos fanned out and "N photos". Choosing an album queues a MOVE for every selected photo (photos already in that album are left out; an album that holds all of them is disabled). The selected cards fly up together; snackbar "Moved N photos to <Album> · Undo"; **one Undo brings all of them back**. Nothing moves until Review → Apply, as for a single move.
 - The photo's **current** album is shown but disabled.
 - **What "album" means on Android:** an album is a folder. Moving changes the file's folder (it leaves the old folder), so it shows up under that album in Google Photos / Samsung Gallery / any gallery app.
 
