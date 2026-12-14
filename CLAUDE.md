@@ -10,7 +10,7 @@ SwipeSort is a "Tinder for your photo gallery" for **Android phones**. The user 
 
 - **Platform:** Android only, native **Kotlin + Jetpack Compose**, in `android/`.
 - **Dev machine:** **Windows** PC (PowerShell). Use `.\gradlew.bat`, Windows paths, and PowerShell syntax in anything you tell the owner to run.
-- **Internal use only.** Never published to Google Play. Shared as an APK file. Don't add Play-only things (App Bundles, Play Billing, in-app review/update, Play Integrity, store listing assets).
+- **Google Play (decided 2026-12-14).** The app is being prepared for Google Play: see `docs/07_PLAY_STORE.md` (checklist) and `docs/play/` (listing texts, policy answers, privacy policy, graphics). Uploads are App Bundles (`bundleRelease`); every upload needs a higher `versionCode`. Still no Play Billing, ads, analytics, in-app review/update or Play Integrity. Any new permission or data use must also be reflected in `docs/play/listing.md` (Data safety) and the privacy policy.
 
 ## Read these before writing any code
 
@@ -19,6 +19,7 @@ SwipeSort is a "Tinder for your photo gallery" for **Android phones**. The user 
 3. `docs/04_BUILD_PLAN.md` — the milestones, in order. Work on **one milestone at a time**.
 4. `docs/01_SETUP_WINDOWS.md` — how the PC was set up (paths, env vars). Use it to fix tool problems.
 5. `docs/PROGRESS.md` — create it if missing; update it at the end of every milestone.
+6. `docs/07_PLAY_STORE.md` — Google Play readiness checklist.
 
 ## Who you are working with
 
