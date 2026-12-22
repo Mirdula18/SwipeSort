@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.mirdula.swipesort.ui.common.BrandFooter
 import com.mirdula.swipesort.ui.theme.AlbumBlue
 import com.mirdula.swipesort.ui.theme.DeleteRed
 import com.mirdula.swipesort.ui.theme.KeepGreen
@@ -125,6 +126,9 @@ fun PermissionScreen(
                         .heightIn(min = 52.dp),
                 ) { Text("Allow access to photos") }
             }
+
+            Spacer(Modifier.height(24.dp))
+            BrandFooter()
         }
     }
 }

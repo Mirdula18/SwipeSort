@@ -34,7 +34,7 @@ Graphics are in `docs/play/`.
 ## Checked 2026-12-22 (Linux PC)
 - `bundleRelease`, `lint` (0 errors), unit tests and `assembleDebug` pass. The bundle is **unsigned** (no upload key here), so it cannot be uploaded yet.
 - Privacy and support pages: 404. Play will reject the listing until the privacy URL loads.
-- Open risk: the Settings "Support" button links to Buy Me a Coffee. Google's payments policy can reject external tip/donation links; decide before uploading.
+- Buy Me a Coffee button removed (owner, 2026-12-22). Keep donation links off the support page too.
 
 ## Step 1 – Developer account (you, about 30 min + waiting for Google)
 1. Open https://play.google.com/console/signup on the PC and sign in with the Google account that should own the app.

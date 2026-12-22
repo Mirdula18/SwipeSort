@@ -10,6 +10,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,7 +24,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -29,6 +38,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.mirdula.swipesort.di.AppContainer
+import com.mirdula.swipesort.ui.common.BrandLoader
 import com.mirdula.swipesort.ui.permission.MediaAccess
 import com.mirdula.swipesort.ui.permission.MediaPermissions
 import com.mirdula.swipesort.ui.permission.PermissionScreen
@@ -42,6 +52,7 @@ import com.mirdula.swipesort.ui.timeline.TimelineScreen
 import com.mirdula.swipesort.ui.trash.TrashScreen
 import com.mirdula.swipesort.ui.trash.TrashViewModel
 import com.mirdula.swipesort.ui.viewer.ViewerScreen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -52,11 +63,32 @@ class MainActivity : ComponentActivity() {
         val container = (application as SwipeSortApp).container
         setContent {
             SwipeSortTheme {
-                SwipeSortRoot(container)
+                Box(Modifier.fillMaxSize()) {
+                    SwipeSortRoot(container)
+                    LaunchLoader()
+                }
             }
         }
     }
 }
+
+/** Brand screen shown briefly over the app on a fresh start (not after rotation). */
+@Composable
+private fun LaunchLoader() {
+    var visible by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(LOADER_MILLIS)
+        visible = false
+    }
+    AnimatedVisibility(visible = visible, enter = EnterTransition.None, exit = fadeOut()) {
+        // Surface also stops touches from reaching the screen underneath.
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            BrandLoader(Modifier.fillMaxSize())
+        }
+    }
+}
+
+private const val LOADER_MILLIS = 1200L
 
 private object Routes {
     const val SWIPE = "swipe"

@@ -54,7 +54,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -101,6 +100,7 @@ import com.mirdula.swipesort.domain.Action
 import com.mirdula.swipesort.domain.Album
 import com.mirdula.swipesort.domain.Filter
 import com.mirdula.swipesort.ui.album.AlbumPickerSheet
+import com.mirdula.swipesort.ui.common.BrandLoader
 import com.mirdula.swipesort.ui.common.formatCount
 import com.mirdula.swipesort.ui.common.formatMonth
 import com.mirdula.swipesort.ui.common.formatSize
@@ -109,11 +109,11 @@ import com.mirdula.swipesort.ui.theme.AccentViolet
 import com.mirdula.swipesort.ui.theme.AlbumBlue
 import com.mirdula.swipesort.ui.theme.DeleteRed
 import com.mirdula.swipesort.ui.theme.KeepGreen
+import kotlin.math.abs
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlin.math.abs
 
 /** What the middle of the screen shows. Changes are cross-faded. */
 private enum class Content { LOADING, CARDS, EMPTY_GALLERY, FILTERED_OUT, ALL_DONE }
@@ -284,7 +284,7 @@ fun SwipeScreen(
             ) { shown ->
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     when (shown) {
-                        Content.LOADING -> CircularProgressIndicator()
+                        Content.LOADING -> BrandLoader()
 
                         Content.CARDS -> Box(
                             modifier = Modifier

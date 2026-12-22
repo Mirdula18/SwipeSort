@@ -37,6 +37,8 @@ Tap a card to view it full screen: pinch to zoom photos, play videos.
 
 100% PRIVATE AND OFFLINE
 SwipeSort has no internet permission. No accounts, no ads, no tracking. Your photos never leave your phone.
+
+From MECXN UTILITIES.
 ```
 
 **App category:** Photography
