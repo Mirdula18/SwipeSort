@@ -22,7 +22,7 @@ Graphics are in `docs/play/`.
 ### Still to do
 - [ ] Step 1 – Google Play developer account (owner)
 - [ ] Step 2 – upload key decided and backed up (owner + Claude)
-- [ ] Step 3 – privacy policy online (owner)
+- [x] Step 3 – privacy policy page written on the MECXN website (**not live**: privacy and support URLs returned 404 on 2026-12-22; deploy the website)
 - [ ] Step 4 – signed App Bundle (Claude, once the key is reachable)
 - [ ] Step 5 – phone screenshots without personal photos (Claude + owner)
 - [ ] Step 6–8 – create the app in Play Console and fill in the forms (owner, using `listing.md`)
@@ -30,6 +30,11 @@ Graphics are in `docs/play/`.
 - [ ] Step 10 – apply for production and publish (owner)
 
 ---
+
+## Checked 2026-12-22 (Linux PC)
+- `bundleRelease`, `lint` (0 errors), unit tests and `assembleDebug` pass. The bundle is **unsigned** (no upload key here), so it cannot be uploaded yet.
+- Privacy and support pages: 404. Play will reject the listing until the privacy URL loads.
+- Open risk: the Settings "Support" button links to Buy Me a Coffee. Google's payments policy can reject external tip/donation links; decide before uploading.
 
 ## Step 1 – Developer account (you, about 30 min + waiting for Google)
 1. Open https://play.google.com/console/signup on the PC and sign in with the Google account that should own the app.
@@ -45,12 +50,11 @@ uploads with an **upload key**. We use the key you already have: `C:\dev\keys\sw
 - To let Claude build signed bundles on the Linux PC, copy `C:\dev\keys\swipesort.jks` and `android\keystore.properties`
   to the Linux PC (USB stick), then tell Claude where they are. Otherwise build on Windows (step 4).
 
-## Step 3 – Put the privacy policy online
-Play needs a public web address. Anything that shows the page works. Easiest options:
-- **Google Sites** (sites.google.com): new site → paste the text of `docs/play/privacy-policy.html` → Publish.
-- **GitHub Pages**: a public repository containing only `privacy-policy.html` → Settings → Pages → deploy from `main`.
-
-Before publishing, replace `CONTACT_EMAIL` (twice) in the file with the email you want to show publicly.
+## Step 3 – Privacy policy online
+The policy is a page on the MECXN website: `https://www.mecxn.in/utilities/swipesort/privacy` (support page:
+`.../utilities/swipesort/support`). Deploy the website, then open both URLs in a private browser window (no login) to
+confirm they load. The app's Settings links to both. `docs/play/privacy-policy.html` is only a backup copy: keep the two
+texts identical if either changes.
 
 ## Step 4 – Build the signed App Bundle
 On the Windows PC, in PowerShell:

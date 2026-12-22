@@ -41,8 +41,9 @@ SwipeSort has no internet permission. No accounts, no ads, no tracking. Your pho
 
 **App category:** Photography
 **Tags (pick up to 5 in the console):** Photo gallery, Photo organizer, Storage cleaner, File management, Photography
-**Contact email:** your developer email (shown publicly on the store page)
-**Privacy policy URL:** the public address where `docs/play/privacy-policy.html` is hosted (see `docs/07_PLAY_STORE.md` step 3)
+**Contact email:** `mecxn.support@gmail.com` (shown publicly on the store page; same address as the privacy policy)
+**Website:** `https://www.mecxn.in/utilities/swipesort`
+**Privacy policy URL:** `https://www.mecxn.in/utilities/swipesort/privacy` (page on the MECXN website; deploy the website first)
 
 ## Graphics
 
@@ -65,7 +66,7 @@ First release on Google Play.
 # App content answers (Policy → App content)
 
 ## Privacy policy
-The URL of the hosted `privacy-policy.html`.
+`https://www.mecxn.in/utilities/swipesort/privacy`
 
 ## Ads
 **No**, my app does not contain ads.

@@ -274,6 +274,18 @@ fun SettingsScreen(
                 SupportButton(onClick = { openInBrowser(context, SUPPORT_URL) })
             }
             HorizontalDivider()
+            SettingsItem(
+                title = "Privacy policy",
+                subtitle = "Opens in your browser.",
+                onClick = { openInBrowser(context, PRIVACY_URL) },
+            )
+            HorizontalDivider()
+            SettingsItem(
+                title = "Help and support",
+                subtitle = "Questions, and how to contact us. Opens in your browser.",
+                onClick = { openInBrowser(context, HELP_URL) },
+            )
+            HorizontalDivider()
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Text(text = "About", style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -289,6 +301,8 @@ fun SettingsScreen(
 }
 
 private const val SUPPORT_URL = "https://www.buymeacoffee.com/joedanields"
+private const val PRIVACY_URL = "https://www.mecxn.in/utilities/swipesort/privacy"
+private const val HELP_URL = "https://www.mecxn.in/utilities/swipesort/support"
 
 /**
  * Opens [url] in the phone's browser. The app itself never goes online (no INTERNET permission):
