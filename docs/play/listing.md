@@ -44,7 +44,7 @@ From MECXN UTILITIES.
 **App category:** Photography
 **Tags (pick up to 5 in the console):** Photo gallery, Photo organizer, Storage cleaner, File management, Photography
 **Contact email:** `mecxn.support@gmail.com` (shown publicly on the store page; same address as the privacy policy)
-**Website:** `https://www.mecxn.in/utilities/swipesort`
+**Website:** `https://www.mecxn.in/utilities`
 **Privacy policy URL:** `https://www.mecxn.in/utilities/swipesort/privacy` (page on the MECXN website; deploy the website first)
 
 ## Graphics
