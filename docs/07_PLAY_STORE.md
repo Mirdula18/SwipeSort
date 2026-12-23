@@ -22,7 +22,7 @@ Graphics are in `docs/play/`.
 ### Still to do
 - [ ] Step 1 – Google Play developer account (owner)
 - [ ] Step 2 – upload key decided and backed up (owner + Claude)
-- [x] Step 3 – privacy policy page written on the MECXN website (**not live**: privacy and support URLs returned 404 on 2026-12-22; deploy the website)
+- [x] Step 3 – privacy policy page written on the MECXN website (both URLs load, checked 2026-12-23)
 - [ ] Step 4 – signed App Bundle (Claude, once the key is reachable)
 - [ ] Step 5 – phone screenshots without personal photos (Claude + owner)
 - [ ] Step 6–8 – create the app in Play Console and fill in the forms (owner, using `listing.md`)
@@ -33,7 +33,7 @@ Graphics are in `docs/play/`.
 
 ## Checked 2026-12-22 (Linux PC)
 - `bundleRelease`, `lint` (0 errors), unit tests and `assembleDebug` pass. The bundle is **unsigned** (no upload key here), so it cannot be uploaded yet.
-- Privacy and support pages: 404. Play will reject the listing until the privacy URL loads.
+- Privacy and support pages load (2026-12-23); no donation links on the support page.
 - Buy Me a Coffee button removed (owner, 2026-12-22). Keep donation links off the support page too.
 
 ## Step 1 – Developer account (you, about 30 min + waiting for Google)

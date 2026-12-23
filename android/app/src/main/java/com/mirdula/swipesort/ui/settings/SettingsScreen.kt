@@ -257,6 +257,14 @@ fun SettingsScreen(
                 )
                 HorizontalDivider()
             }
+            TIP_CREATORS.forEach { creator ->
+                SettingsItem(
+                    title = "Tip ${creator.name}",
+                    subtitle = "Opens your UPI app. You choose the amount. Tips unlock nothing extra.",
+                    onClick = { payByUpi(context, creator) },
+                )
+                HorizontalDivider()
+            }
             SettingsItem(
                 title = "Privacy policy",
                 subtitle = "Opens in your browser.",
@@ -282,6 +290,26 @@ fun SettingsScreen(
                 BrandFooter(Modifier.align(Alignment.CenterHorizontally))
             }
         }
+    }
+}
+
+private class Creator(val name: String, val upiId: String)
+
+/** People who receive tips directly, 100% to them. Empty list = no tip button is shown. */
+private val TIP_CREATORS = emptyList<Creator>()
+
+/** Asks which UPI app to use; the amount is typed there. The payment never passes through SwipeSort. */
+private fun payByUpi(context: android.content.Context, creator: Creator) {
+    val uri = "upi://pay".toUri().buildUpon()
+        .appendQueryParameter("pa", creator.upiId)
+        .appendQueryParameter("pn", creator.name)
+        .appendQueryParameter("tn", "SwipeSort tip")
+        .appendQueryParameter("cu", "INR")
+        .build()
+    try {
+        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, uri), "Pay with"))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No UPI app found on this phone.", Toast.LENGTH_LONG).show()
     }
 }
 
