@@ -137,3 +137,4 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
 - 2026-12-23 — UPI link payment declined ("bank limit") while manual payment works; tip item now copies the UPI ID instead.
 - 2026-12-23 — Owner put tipping on hold: TIP_CREATORS emptied (button hidden, code kept). Proceeding with the Play build.
 - 2026-12-23 — applicationId changed to com.mecxn.swipesort before the first Play upload (Kotlin namespace unchanged).
+- 2026-12-23 — New upload key created; first signed App Bundle built (com.mecxn.swipesort, 1.1 / code 2), tests pass, lint 0 errors.

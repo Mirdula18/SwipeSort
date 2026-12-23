@@ -21,9 +21,9 @@ Graphics are in `docs/play/`.
 
 ### Still to do
 - [ ] Step 1 – Google Play developer account (owner)
-- [ ] Step 2 – upload key decided and backed up (owner + Claude)
+- [x] Step 2 – upload key created (alias `swipesort`, CN=MECXN); back it up off this PC
 - [x] Step 3 – privacy policy page written on the MECXN website (both URLs load, checked 2026-12-23)
-- [ ] Step 4 – signed App Bundle (Claude, once the key is reachable)
+- [x] Step 4 – signed App Bundle built on the Linux PC (2026-12-23)
 - [ ] Step 5 – phone screenshots without personal photos (Claude + owner)
 - [ ] Step 6–8 – create the app in Play Console and fill in the forms (owner, using `listing.md`)
 - [ ] Step 9 – closed test: 12 testers for 14 days (owner)
