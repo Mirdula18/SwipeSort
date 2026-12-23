@@ -1,6 +1,8 @@
 package com.mirdula.swipesort.ui.settings
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -260,8 +262,8 @@ fun SettingsScreen(
             TIP_CREATORS.forEach { creator ->
                 SettingsItem(
                     title = "Tip ${creator.name}",
-                    subtitle = "Opens your UPI app. You choose the amount. Tips unlock nothing extra.",
-                    onClick = { payByUpi(context, creator) },
+                    subtitle = "${creator.upiId}\nTap to copy, then pay it from your UPI app. Tips unlock nothing extra.",
+                    onClick = { copyUpiId(context, creator.upiId) },
                 )
                 HorizontalDivider()
             }
@@ -298,19 +300,14 @@ private class Creator(val name: String, val upiId: String)
 /** People who receive tips directly, 100% to them. Empty list = no tip button is shown. */
 private val TIP_CREATORS = emptyList<Creator>()
 
-/** Asks which UPI app to use; the amount is typed there. The payment never passes through SwipeSort. */
-private fun payByUpi(context: android.content.Context, creator: Creator) {
-    val uri = "upi://pay".toUri().buildUpon()
-        .appendQueryParameter("pa", creator.upiId)
-        .appendQueryParameter("pn", creator.name)
-        .appendQueryParameter("tn", "SwipeSort tip")
-        .appendQueryParameter("cu", "INR")
-        .build()
-    try {
-        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, uri), "Pay with"))
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "No UPI app found on this phone.", Toast.LENGTH_LONG).show()
-    }
+/**
+ * Copies the ID so the payer can paste it into their own UPI app. A upi://pay link is not used:
+ * UPI apps decline link payments to a personal ID with a misleading "bank limit" error.
+ */
+private fun copyUpiId(context: android.content.Context, upiId: String) {
+    context.getSystemService(ClipboardManager::class.java)
+        .setPrimaryClip(ClipData.newPlainText("UPI ID", upiId))
+    Toast.makeText(context, "UPI ID copied. Paste it in your UPI app.", Toast.LENGTH_LONG).show()
 }
 
 private const val PRIVACY_URL = "https://www.mecxn.in/utilities/swipesort/privacy"
