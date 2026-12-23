@@ -136,3 +136,4 @@ Project folder on this PC: `C:\Users\joeda\Documents\Miru\SwipeSort` (the docs s
 - 2026-12-23 — Creator UPI ID set; tip button now shows in Settings. Test a ₹1 payment on a real phone before release.
 - 2026-12-23 — UPI link payment declined ("bank limit") while manual payment works; tip item now copies the UPI ID instead.
 - 2026-12-23 — Owner put tipping on hold: TIP_CREATORS emptied (button hidden, code kept). Proceeding with the Play build.
+- 2026-12-23 — applicationId changed to com.mecxn.swipesort before the first Play upload (Kotlin namespace unchanged).

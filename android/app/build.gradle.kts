@@ -24,7 +24,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.mirdula.swipesort"
+        applicationId = "com.mecxn.swipesort"
         minSdk = 30
         targetSdk = 36
         versionCode = 2
