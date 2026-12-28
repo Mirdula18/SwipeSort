@@ -1,5 +1,6 @@
 package com.mirdula.swipesort
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -15,9 +16,13 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,8 +31,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +58,7 @@ import com.mirdula.swipesort.ui.review.ReviewViewModel
 import com.mirdula.swipesort.ui.settings.SettingsScreen
 import com.mirdula.swipesort.ui.swipe.SwipeScreen
 import com.mirdula.swipesort.ui.swipe.SwipeViewModel
+import com.mirdula.swipesort.ui.theme.DarkBackground
 import com.mirdula.swipesort.ui.theme.SwipeSortTheme
 import com.mirdula.swipesort.ui.timeline.TimelineScreen
 import com.mirdula.swipesort.ui.trash.TrashScreen
@@ -72,7 +84,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Brand screen shown briefly over the app on a fresh start (not after rotation). */
+/** Brand screen shown briefly over the app on a fresh start (not after rotation). Always dark. */
 @Composable
 private fun LaunchLoader() {
     var visible by rememberSaveable { mutableStateOf(true) }
@@ -81,12 +93,42 @@ private fun LaunchLoader() {
         visible = false
     }
     AnimatedVisibility(visible = visible, enter = EnterTransition.None, exit = fadeOut()) {
+        LightStatusBarIcons()
         // Surface also stops touches from reaching the screen underneath.
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            BrandLoader(Modifier.fillMaxSize())
+        Surface(Modifier.fillMaxSize(), color = DarkBackground) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                BrandLoader(Modifier.fillMaxSize(), ink = LoaderInk)
+                Text(
+                    text = "UTILITIES",
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 6.sp),
+                    color = LoaderInkSoft,
+                )
+            }
         }
     }
 }
+
+/** White status and navigation bar icons while the dark loader is up, then back as they were. */
+@Composable
+private fun LightStatusBarIcons() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val bars = WindowCompat.getInsetsController((view.context as Activity).window, view)
+        val status = bars.isAppearanceLightStatusBars
+        val navigation = bars.isAppearanceLightNavigationBars
+        bars.isAppearanceLightStatusBars = false
+        bars.isAppearanceLightNavigationBars = false
+        onDispose {
+            bars.isAppearanceLightStatusBars = status
+            bars.isAppearanceLightNavigationBars = navigation
+        }
+    }
+}
+
+// The milk diary loader's colours, inverted for a dark screen.
+private val LoaderInk = Color(0xFFE2E2E0)
+private val LoaderInkSoft = Color(0xFF9A9AA0)
 
 private const val LOADER_MILLIS = 1200L
 
