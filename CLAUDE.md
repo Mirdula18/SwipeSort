@@ -132,3 +132,18 @@ xcrun devicectl device install app --device <id from 'list devices'> build/Deriv
 ```
 
 End of every iOS milestone: build, tests, install on the iPhone, tell the owner exactly what to try, update `docs/IOS_PROGRESS.md`, `git add -A && git commit -m "I<n>: <summary>"`.
+
+---
+
+# SwipeSort for Linux — `linux/`
+
+A desktop version for the owner's **Fedora Linux** PC (Hyprland), same idea as the Windows app in `desktop/`: open a folder, keep / delete / move each file, everything is queued and applied from Review. See `linux/README.md`.
+
+- **Stack:** Python 3 + GTK 4 + libadwaita (PyGObject), GStreamer for video, Poppler for PDF. All come with Fedora; **no pip packages**, nothing else to install. The "no Python" rule above is about the Windows PC only.
+- **Never change `android/`, `ios/` or `desktop/`** while working on `linux/`.
+- `linux/swipesort/applier.py` is the ONLY code that moves or deletes files. Deletes go through `Gio.File.trash` only. A file without a Trash (`TrashUnsupported`) stays queued until the user answers "Delete for good" in its own dialog. Moves never overwrite.
+- Data: `~/.local/share/swipesort/` (`$SWIPESORT_DATA` overrides it for tests). Write files atomically (`store._write_atomic`).
+- Run: `./linux/swipesort.sh` · install to the app menu: `./linux/install.sh` (`--remove` to undo).
+- Tests: `python3 -m unittest discover -s linux/tests` — must pass before committing.
+- GUI checks without opening windows on the owner's screen: start `gtk4-broadwayd :7` and run with `GDK_BACKEND=broadway BROADWAY_DISPLAY=:7 WAYLAND_DISPLAY= DISPLAY=`; turn off `gtk-enable-animations` for screenshots.
+- Commits: author `joedanields <joedanielajd@gmail.com>`, trailer `Co-authored-by: Mirdula18 <mirdula1801@gmail.com>`.

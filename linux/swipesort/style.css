@@ -1,0 +1,85 @@
+/* SwipeSort colours, shared with the Android, iPhone and Windows apps. */
+@define-color accent_bg_color #7C3AED;
+@define-color accent_color #A78BFA;
+@define-color window_bg_color #0F0F14;
+@define-color view_bg_color #15151B;
+@define-color headerbar_bg_color #0F0F14;
+@define-color dialog_bg_color #1A1A22;
+@define-color popover_bg_color #1A1A22;
+@define-color card_bg_color #1A1A22;
+@define-color keep_color #22C55E;
+@define-color delete_color #EF4444;
+@define-color move_color #3B82F6;
+
+.swipe-card {
+  background-color: #15151B;
+  border-radius: 24px;
+  box-shadow: 0 10px 30px alpha(black, 0.55), 0 0 0 1px alpha(white, 0.06);
+}
+
+.viewer .photo,
+.viewer textview,
+.viewer textview text {
+  background-color: transparent;
+}
+
+.viewer textview text {
+  color: #ECEAF2;
+}
+
+.viewer .page {
+  box-shadow: 0 2px 10px alpha(black, 0.5);
+}
+
+.sheet .cell {
+  padding: 4px 8px;
+  background-color: alpha(white, 0.04);
+}
+
+.sheet .cell.heading {
+  font-weight: bold;
+  background-color: alpha(white, 0.09);
+}
+
+.stamp {
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  padding: 6px 22px;
+  border-radius: 12px;
+  border: 4px solid;
+  background-color: alpha(black, 0.35);
+}
+
+.stamp.keep   { color: @keep_color;   border-color: @keep_color; }
+.stamp.delete { color: @delete_color; border-color: @delete_color; }
+.stamp.move   { color: @move_color;   border-color: @move_color; }
+
+button.circular {
+  background-color: #1A1A22;
+  box-shadow: 0 0 0 1px alpha(white, 0.08);
+}
+
+button.circular image { -gtk-icon-size: 24px; }
+
+button.action-keep   { color: @keep_color; }
+button.action-delete { color: @delete_color; }
+button.action-move   { color: @move_color; }
+
+button.action-keep:hover   { background-color: alpha(@keep_color, 0.18); }
+button.action-delete:hover { background-color: alpha(@delete_color, 0.18); }
+button.action-move:hover   { background-color: alpha(@move_color, 0.18); }
+
+button.action-keep image,
+button.action-delete image { -gtk-icon-size: 30px; }
+
+.file-info {
+  color: #B9B6C6;
+  font-size: 0.95em;
+}
+
+.keycap-label {
+  font-family: monospace;
+  font-weight: bold;
+  color: #A78BFA;
+}
